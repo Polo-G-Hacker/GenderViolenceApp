@@ -97,20 +97,20 @@ Use this table as the single source of truth before creating any new file inside
 
 ## 5. Git Workflow
 
-The repository uses a **two-main-branch** workflow (`dev` and `main`) plus individual developer branches.
+The repository uses a **two-master-branch** workflow (`dev` and `master`) plus individual developer branches.
 
 ```mermaid
 flowchart LR
     D["dev (Development & Integration)"] -->|"1. Branch off dev"| F1["developer / feature branch"]
     F1 -->|"2. Push & Merge PR"| D
-    D -->|"3. Tested & Operational"| M["main (Deployment / Production)"]
+    D -->|"3. Tested & Operational"| M["master (Deployment / Production)"]
 ```
 
 ### Main Branches
 
 | Branch | Purpose | Rules |
 | --- | --- | --- |
-| **`main`** | **Deployment / Production** | Contains only stable, tested, operational releases. Never commit or push directly to `main`. Updated only by merging `dev` once `dev` is verified operational. |
+| **`master`** | **Deployment / Production** | Contains only stable, tested, operational releases. Never commit or push directly to `master`. Updated only by merging `dev` once `dev` is verified operational. |
 | **`dev`** | **Development / Integration** | Shared integration branch where all developers merge their completed work. Always branch new work off `dev`. |
 
 ### Developer Workflow (Step by Step)
@@ -145,11 +145,11 @@ flowchart LR
    - Open a Pull Request (or merge) from your branch into `dev` after everyone/each developer pushes their work.
    - Resolve any merge conflicts against `dev` and verify the combined app builds and runs properly on `dev`.
 
-6. **Promote `dev` to `main` (Deployment):**
-   - Once `dev` is tested and confirmed operational, merge `dev` into `main`:
+6. **Promote `dev` to `master` (Deployment):**
+   - Once `dev` is tested and confirmed operational, merge `dev` into `master`:
      ```bash
-     git checkout main
-     git pull origin main
+     git checkout master
+     git pull origin master
      git merge dev
-     git push origin main
+     git push origin master
      ```
