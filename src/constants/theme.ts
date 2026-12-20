@@ -63,3 +63,20 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+/** SafeVoice brand colours, taken from the Figma design. */
+export const Brand = {
+  primary: '#C62828',
+  primarySoft: '#FDECEC',
+  heroBackground: '#FCE5DF',
+  text: '#1F1F1F',
+  textMuted: '#6B6B6B',
+  border: '#E8E6E5',
+  white: '#FFFFFF',
+} as const;
+
+export const Radius = {
+  field: 12,
+  button: 12,
+  hero: 28,
+} as const;
