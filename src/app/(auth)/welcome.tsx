@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { SafeVoiceLogo } from '@/components/ui/safevoice-logo';
 import { Button } from '@/components/ui/button';
-import { Brand, Radius, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing, Type } from '@/constants/theme';
 
 export default function WelcomeScreen() {
   return (
@@ -64,9 +64,9 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.three,
     gap: Spacing.three,
   },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '700', color: Brand.text, textAlign: 'center' },
-  subtitle: { fontSize: 14, lineHeight: 20, color: Brand.textMuted, textAlign: 'center' },
+  title: { ...Type.displayMobile, color: Brand.text, textAlign: 'center' },
+  subtitle: { ...Type.bodyMd, color: Brand.textMuted, textAlign: 'center' },
   actions: { alignSelf: 'stretch', gap: Spacing.three, marginTop: Spacing.two },
-  terms: { fontSize: 12, color: Brand.textMuted, textAlign: 'center' },
+  terms: { ...Type.bodySm, color: Brand.textMuted, textAlign: 'center' },
   link: { color: Brand.text, textDecorationLine: 'underline' },
 });

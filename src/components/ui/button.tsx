@@ -1,6 +1,6 @@
-    import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { Brand, Radius, Spacing } from '@/constants/theme';
+import { Brand, Radius, Spacing, Type } from '@/constants/theme';
 
 type ButtonProps = {
   title: string;
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
   outline: { backgroundColor: Brand.white, borderWidth: 1.5, borderColor: Brand.primary },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
-  label: { fontSize: 16, fontWeight: '600' },
+  label: {...Type.labelLg },
   labelPrimary: { color: Brand.white },
   labelOutline: { color: Brand.primary },
 });

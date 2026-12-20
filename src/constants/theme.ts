@@ -80,3 +80,28 @@ export const Radius = {
   button: 12,
   hero: 28,
 } as const;
+
+/**
+ * Font names as loaded in src/app/_layout.tsx.
+ * On Android, a custom font must be picked by its exact weight name,
+ * so we never combine these with `fontWeight`.
+ */
+export const AppFonts = {
+  headingSemiBold: 'PlusJakartaSans_600SemiBold',
+  headingBold: 'PlusJakartaSans_700Bold',
+  body: 'InstrumentSans_400Regular',
+  bodyMedium: 'InstrumentSans_500Medium',
+} as const;
+
+/** Text styles from the Stitch design (same names as its fontSize tokens). */
+export const Type = {
+  displayMobile: { fontFamily: AppFonts.headingBold, fontSize: 28, lineHeight: 35, letterSpacing: -0.35 },
+  headlineMd: { fontFamily: AppFonts.headingBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.2 },
+  titleLg: { fontFamily: AppFonts.headingBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.1 },
+  titleMd: { fontFamily: AppFonts.headingSemiBold, fontSize: 16, lineHeight: 22 },
+  bodyLg: { fontFamily: AppFonts.body, fontSize: 16, lineHeight: 24 },
+  bodyMd: { fontFamily: AppFonts.body, fontSize: 15, lineHeight: 22 },
+  bodySm: { fontFamily: AppFonts.body, fontSize: 12, lineHeight: 18, letterSpacing: 0.1 },
+  labelLg: { fontFamily: AppFonts.headingSemiBold, fontSize: 16, lineHeight: 20, letterSpacing: 0.1 },
+  labelMd: { fontFamily: AppFonts.headingSemiBold, fontSize: 14, lineHeight: 18, letterSpacing: 0.1 },
+} as const;

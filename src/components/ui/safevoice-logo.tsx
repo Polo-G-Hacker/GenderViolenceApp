@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Brand, Spacing } from '@/constants/theme';
+import { Brand, Spacing, Type } from '@/constants/theme';
 
 export function SafeVoiceLogo() {
   return (
@@ -24,5 +24,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  name: { fontSize: 18, fontWeight: '600', color: Brand.text },
+  name: { ...Type.titleLg, color: Brand.text },
 });
