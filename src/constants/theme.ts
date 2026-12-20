@@ -64,21 +64,28 @@ export const Spacing = {
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
 
-/** SafeVoice brand colours, taken from the Figma design. */
+/** SafeVoice brand colours, copied from the Stitch design (tailwind config). */
 export const Brand = {
   primary: '#C62828',
-  primarySoft: '#FDECEC',
-  heroBackground: '#FCE5DF',
+  primaryHover: '#B91D20',
+  primarySoft: '#FFDAD6',
+  surfaceTint: '#FDECEC',
+  surfaceSubtle: '#F3F0EF',
   text: '#1F1F1F',
   textMuted: '#6B6B6B',
-  border: '#E8E6E5',
+  outline: '#C8C6C5',
+  border: '#E5E2E1',
+  error: '#BA1A1A',
   white: '#FFFFFF',
 } as const;
 
+/** Corner roundness from the Stitch design. */
 export const Radius = {
+  sm: 8,
   field: 12,
-  button: 12,
-  hero: 28,
+  button: 16,
+  lg: 24,
+  hero: 32,
 } as const;
 
 /**

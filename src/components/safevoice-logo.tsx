@@ -7,7 +7,7 @@ export function SafeVoiceLogo() {
   return (
     <View style={styles.row} accessibilityRole="header" accessibilityLabel="SafeVoice">
       <View style={styles.badge}>
-        <Ionicons name="shield" size={16} color={Brand.primary} />
+        <Ionicons name="shield" size={20} color={Brand.primary} />
       </View>
       <Text style={styles.name}>SafeVoice</Text>
     </View>
@@ -17,10 +17,10 @@ export function SafeVoiceLogo() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   badge: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
     borderRadius: 16,
-    backgroundColor: Brand.primarySoft,
+    backgroundColor: Brand.surfaceTint,
     alignItems: 'center',
     justifyContent: 'center',
   },

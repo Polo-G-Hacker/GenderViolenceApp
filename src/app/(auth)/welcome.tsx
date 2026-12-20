@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SafeVoiceLogo } from '@/components/ui/safevoice-logo';
+import { SafeVoiceLogo } from '@/components/safevoice-logo';
 import { Button } from '@/components/ui/button';
 import { Brand, Radius, Spacing, Type } from '@/constants/theme';
 
@@ -17,18 +17,21 @@ export default function WelcomeScreen() {
         <Image
           source={require('@/assets/images/welcome-illustration.png')}
           style={styles.illustration}
-          contentFit="contain"
-          accessibilityLabel="A group of people standing together under a shield"
+          contentFit="cover"
+          contentPosition={{ top: '72%', left: '50%' }}
+          accessibilityLabel="Community members standing together under a protective shield"
         />
       </View>
 
       <SafeAreaView edges={['bottom']} style={styles.content}>
         <SafeVoiceLogo />
 
-        <Text style={styles.title}>Speak up. Stay safe.{'\n'}Stand together.</Text>
-        <Text style={styles.subtitle}>
-          Share alerts, support your community and get help privately and securely.
-        </Text>
+        <View style={styles.message}>
+          <Text style={styles.title}>Speak up. Stay safe.{'\n'}Stand together.</Text>
+          <Text style={styles.subtitle}>
+            Share alerts, support your community and get help privately and securely.
+          </Text>
+        </View>
 
         <View style={styles.actions}>
           <Button title="Create account" onPress={() => router.push('/sign-up')} />
@@ -48,25 +51,24 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.white },
   hero: {
     flex: 1,
-    backgroundColor: Brand.heroBackground,
+    minHeight: 380,
+    backgroundColor: Brand.surfaceTint,
     borderBottomLeftRadius: Radius.hero,
     borderBottomRightRadius: Radius.hero,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: Spacing.six,
-    paddingHorizontal: Spacing.four,
+    overflow: 'hidden',
   },
-  illustration: { width: '100%', aspectRatio: 450 / 374 },
+  illustration: { width: '100%', height: '100%' },
   content: {
     alignItems: 'center',
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.four,
-    paddingBottom: Spacing.three,
+    paddingBottom: Spacing.four,
     gap: Spacing.three,
   },
+  message: { alignItems: 'center', gap: Spacing.two },
   title: { ...Type.displayMobile, color: Brand.text, textAlign: 'center' },
   subtitle: { ...Type.bodyMd, color: Brand.textMuted, textAlign: 'center' },
-  actions: { alignSelf: 'stretch', gap: Spacing.three, marginTop: Spacing.two },
+  actions: { alignSelf: 'stretch', gap: 12, paddingTop: Spacing.one },
   terms: { ...Type.bodySm, color: Brand.textMuted, textAlign: 'center' },
   link: { color: Brand.text, textDecorationLine: 'underline' },
 });
