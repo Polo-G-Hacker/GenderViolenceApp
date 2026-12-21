@@ -19,58 +19,20 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for what every folder and file does, wher
 
 ## Run it on your computer
 
-You need **Node.js 22 or newer**, **Git**, and the **Expo Go** app on your phone. Your phone and computer must be on the **same Wi-Fi**.
+Follow **[SETUP.md](SETUP.md)**: it explains, step by step, how to install the tools, get the code and the secret keys, start the backend and the app on your phone, create your account and **make it admin**, and what to do when something goes wrong.
 
-### 1. Get the code
-
-```bash
-git clone https://github.com/Polo-G-Hacker/GenderViolenceApp.git
-cd GenderViolenceApp
-git checkout dev
-npm install
-cd backend && npm install && cd ..
-```
-
-### 2. Backend settings
+Short version, once everything is set up:
 
 ```bash
-cd backend
-cp .env.example .env
+cd backend && npm run dev        # window 1: the API (prints your Wi-Fi address)
+npx expo start                   # window 2: the app (scan the QR code with Expo Go)
 ```
 
-Fill in `backend/.env` (every line is explained in `.env.example`). Ask a teammate **in person** for the Firebase service account key and the Brevo key: never send them on WhatsApp or commit them.
-
-```bash
-npm test               # 26 automated tests, no real Firebase needed
-npm run check-firebase # checks the connection to Firebase
-npm run dev            # starts the API and prints its addresses
-```
-
-### 3. App settings
-
-From the project folder:
-
-```bash
-cp .env.local.example .env.local
-```
-
-Set `EXPO_PUBLIC_API_URL` to the backend address of your **Wi-Fi adapter** (printed by `npm run dev`), for example `http://192.168.1.141:4000`. Then:
-
-```bash
-npx expo start --clear
-```
-
-Scan the QR code with Expo Go.
-
-### 4. Make an account admin
-
-Sign up in the app first (normal flow, with the email code). Then, in `backend/`:
+Make an account admin (after signing up in the app), from `backend/`:
 
 ```bash
 npm run set-role -- someone@example.com admin
 ```
-
-The person signs out and signs in again to see the admin dashboard. Every change is recorded in the `auditLogs` collection.
 
 ## Working as a team
 
