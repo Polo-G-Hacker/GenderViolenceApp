@@ -2,7 +2,7 @@
 
 This guide explains **what every folder and file does**, how the pieces talk to each other, **where to put new code**, and the **Git workflow** the team follows. Read it before you add a screen or a backend route.
 
-For the setup on your computer (`.env` files, starting the servers), see [README.md](README.md).
+For the setup on your computer (`.env` files, starting the servers, making an account admin), see [SETUP.md](SETUP.md).
 
 ---
 

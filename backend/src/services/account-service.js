@@ -64,6 +64,7 @@ export function createAccountService({ auth, db, otp, verifyPassword, now = () =
       return { email: data.email, emailSent: true, resendAfterSeconds };
     } catch (error) {
       if (error instanceof HttpError && error.code === 'EMAIL_FAILED') {
+        console.error('[EMAIL_FAILED]', error.details.cause); // e.g. Brevo's "unrecognised IP address"
         return { email: data.email, emailSent: false, resendAfterSeconds: 0 };
       }
       throw error;
