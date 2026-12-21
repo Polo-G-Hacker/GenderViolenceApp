@@ -27,4 +27,10 @@ export const config = {
     senderEmail: required('BREVO_SENDER_EMAIL'),
     senderName: process.env.BREVO_SENDER_NAME?.trim() || 'SafeVoice',
   },
+  email: {
+    // Shown as "Need help?" in emails, and used as the reply-to address.
+    supportEmail: process.env.SUPPORT_EMAIL?.trim() || required('BREVO_SENDER_EMAIL'),
+    // Public link to the logo picture. Empty = the email shows the name without the picture.
+    logoUrl: process.env.EMAIL_LOGO_URL?.trim() || '',
+  },
 };

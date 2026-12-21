@@ -11,7 +11,7 @@ if (!to) {
 }
 
 try {
-  const result = await sendOtpEmail({ to, code: '123456', minutesValid: 10 });
+  const result = await sendOtpEmail({ to, name: 'Amina Ndi', code: '482913', minutesValid: 10 });
   console.log(`Sent! Brevo message id: ${result.messageId}`);
   console.log('Check the inbox (and the spam folder) of', to);
 } catch (error) {
