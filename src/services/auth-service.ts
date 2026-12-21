@@ -2,6 +2,9 @@
  * Account calls to the backend (backend/src/routes/auth-routes.js).
  * Screens call these functions; when the API changes, only this file changes.
  */
+import { signInWithCustomToken, signOut as firebaseSignOut } from 'firebase/auth';
+
+import { auth } from '@/lib/firebase';
 import { postJson } from '@/services/api-client';
 
 export type SignUpInput = {
@@ -32,4 +35,17 @@ export function verifyOtp(email: string, code: string): Promise<{ verified: true
 
 export function resendOtp(email: string): Promise<OtpSent> {
   return postJson<OtpSent>('/auth/resend-otp', { email });
+}
+
+/**
+ * The backend checks the email/phone + password (and that the email is verified),
+ * then gives a one-time token; Firebase turns it into a session saved on the phone.
+ */
+export async function signIn(identifier: string, password: string): Promise<void> {
+  const { token } = await postJson<{ token: string }>('/auth/sign-in', { identifier, password });
+  await signInWithCustomToken(auth, token);
+}
+
+export function signOut(): Promise<void> {
+  return firebaseSignOut(auth);
 }

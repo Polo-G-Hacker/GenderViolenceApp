@@ -19,5 +19,9 @@ export function createAuthRouter(accounts) {
     res.json(await accounts.resendCode(req.body ?? {}));
   });
 
+  router.post('/sign-in', async (req, res) => {
+    res.json(await accounts.signIn(req.body ?? {}));
+  });
+
   return router;
 }

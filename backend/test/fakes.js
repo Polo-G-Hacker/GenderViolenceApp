@@ -29,6 +29,11 @@ export function createFakeDb() {
   function collection(name) {
     return {
       doc: (id) => doc(name, id),
+      async add(data) {
+        const id = `auto${store.size + 1}`;
+        store.set(`${name}/${id}`, { ...data });
+        return { id };
+      },
       where(field, op, value) {
         return {
           limit: () => ({
@@ -36,7 +41,8 @@ export function createFakeDb() {
               const matches = [...store.entries()].filter(
                 ([key, data]) => key.startsWith(`${name}/`) && data[field] === value,
               );
-              return { empty: matches.length === 0, size: matches.length };
+              const docs = matches.map(([key, data]) => ({ id: key.split('/')[1], data: () => ({ ...data }) }));
+              return { empty: docs.length === 0, size: docs.length, docs };
             },
           }),
         };
@@ -56,9 +62,20 @@ export function createFakeAuth() {
     users,
     async createUser({ email, password, displayName, emailVerified }) {
       if ([...users.values()].some((user) => user.email === email)) throw authError('auth/email-already-exists');
-      const user = { uid: `uid${next++}`, email, password, displayName, emailVerified };
+      const user = { uid: `uid${next++}`, email, password, displayName, emailVerified, disabled: false };
       users.set(user.uid, user);
       return { ...user };
+    },
+    async getUser(uid) {
+      const user = users.get(uid);
+      if (!user) throw authError('auth/user-not-found');
+      return { ...user };
+    },
+    async createCustomToken(uid) {
+      return `custom-token-for-${uid}`;
+    },
+    async setCustomUserClaims(uid, claims) {
+      users.set(uid, { ...users.get(uid), customClaims: claims });
     },
     async getUserByEmail(email) {
       const user = [...users.values()].find((u) => u.email === email);

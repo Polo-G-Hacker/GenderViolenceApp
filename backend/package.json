@@ -9,7 +9,8 @@
     "dev": "node --watch --env-file=.env src/server.js",
     "test": "node --test \"test/**/*.test.js\"",
     "check-firebase": "node --env-file=.env scripts/check-firebase.js",
-    "test-email": "node --env-file=.env scripts/send-test-email.js"
+    "test-email": "node --env-file=.env scripts/send-test-email.js",
+    "set-role": "node --env-file=.env scripts/set-role.js"
   },
   "engines": {
     "node": ">=22"

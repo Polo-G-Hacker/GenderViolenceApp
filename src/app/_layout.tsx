@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useColorScheme } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { AuthProvider, useAuth } from '@/providers/auth-provider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -24,9 +25,6 @@ export default function RootLayout() {
     InstrumentSans_500Medium,
   });
 
-  // TEMPORARY: will come from the auth context once sign-in works.
-  const isLoggedIn = false;
-
   // Keep the splash screen visible until the fonts are ready.
   if (!fontsLoaded) {
     return null;
@@ -34,15 +32,35 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={!isLoggedIn}>
-          <Stack.Screen name="(auth)" />
-        </Stack.Protected>
-        <Stack.Protected guard={isLoggedIn}>
-          <Stack.Screen name="(tabs)" />
-        </Stack.Protected>
-      </Stack>
+      <AuthProvider>
+        <AnimatedSplashOverlay />
+        <RootNavigator />
+      </AuthProvider>
     </ThemeProvider>
+  );
+}
+
+/**
+ * The gates: signed-out users only reach (auth), users reach (tabs), admins reach (admin).
+ * When the session or the role changes, Expo Router moves to the right group by itself.
+ */
+function RootNavigator() {
+  const { user, role, loading } = useAuth();
+  if (loading) return null;
+
+  const isAdmin = !!user && role === 'admin';
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!user}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && !isAdmin}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={isAdmin}>
+        <Stack.Screen name="(admin)" />
+      </Stack.Protected>
+    </Stack>
   );
 }

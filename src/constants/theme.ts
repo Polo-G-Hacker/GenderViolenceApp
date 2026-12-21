@@ -103,6 +103,7 @@ export const AppFonts = {
 /** Text styles from the Stitch design (same names as its fontSize tokens). */
 export const Type = {
   displayMobile: { fontFamily: AppFonts.headingBold, fontSize: 28, lineHeight: 35, letterSpacing: -0.35 },
+  headlineLg: { fontFamily: AppFonts.headingBold, fontSize: 28, lineHeight: 34, letterSpacing: -0.25 },
   headlineMd: { fontFamily: AppFonts.headingBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.2 },
   titleLg: { fontFamily: AppFonts.headingBold, fontSize: 20, lineHeight: 26, letterSpacing: -0.1 },
   titleMd: { fontFamily: AppFonts.headingSemiBold, fontSize: 16, lineHeight: 22 },

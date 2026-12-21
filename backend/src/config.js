@@ -15,11 +15,13 @@ export const config = {
   port: Number(process.env.PORT) || 4000,
   firebase: {
     serviceAccountPath: required('FIREBASE_SERVICE_ACCOUNT_PATH'),
+    // The `apiKey` from firebaseConfig (Project settings > General). Used to check passwords.
+    webApiKey: required('FIREBASE_WEB_API_KEY'),
   },
   otp: {
     secret: required('OTP_SECRET'),
     minutesValid: 10,
-    resendAfterSeconds: 45,
+    resendAfterSeconds: 100,
     maxAttempts: 5,
   },
   brevo: {

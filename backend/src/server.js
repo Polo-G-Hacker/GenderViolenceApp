@@ -9,16 +9,18 @@ import { auth, db } from './firebase.js';
 import { createAccountService } from './services/account-service.js';
 import { sendOtpEmail } from './services/email-service.js';
 import { createOtpService } from './services/otp-service.js';
+import { createPasswordVerifier } from './services/password-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
-const accounts = createAccountService({ auth, db, otp });
+const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
+const accounts = createAccountService({ auth, db, otp, verifyPassword });
 
 createApp({ accounts }).listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);
   for (const { name, address } of localAddresses()) {
     console.log(`  http://${address}:${config.port}   [${name}]`);
   }
-  console.log('  Use the address of your Wi-Fi adapter in the app\'s .env.local');
+  console.log("  Use the address of your Wi-Fi adapter in the app's .env.local");
 });
 
 function localAddresses() {

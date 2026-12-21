@@ -3,9 +3,15 @@
  * Firebase Authentication holds email + password; Firestore `users/{uid}` holds the profile.
  */
 import { HttpError } from '../errors.js';
-import { validateOtpRequest, validateSignUp } from '../validation.js';
+import { validateOtpRequest, validateSignIn, validateSignUp } from '../validation.js';
 
-export function createAccountService({ auth, db, otp, now = () => new Date() }) {
+const WRONG_DETAILS = 'The details you entered are not correct.';
+
+/**
+ * @param deps.verifyPassword (email, password) => Promise<{ uid }>; throws HttpError if wrong.
+ *        Real version: services/password-service.js. Tests pass a fake.
+ */
+export function createAccountService({ auth, db, otp, verifyPassword, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function signUp(body) {
@@ -85,6 +91,35 @@ export function createAccountService({ auth, db, otp, now = () => new Date() }) 
     return { email, emailSent: true, resendAfterSeconds };
   }
 
+  /**
+   * Checks the identifier (email or phone) and password, then returns a Firebase
+   * custom token. The app signs in to Firebase with it; the ID token then carries the role.
+   */
+  async function signIn(body) {
+    const { email, phone, password } = validateSignIn(body);
+
+    let accountEmail = email;
+    if (phone) {
+      const match = await users.where('phone', '==', phone).limit(1).get();
+      if (match.empty) throw new HttpError(401, 'INVALID_CREDENTIALS', WRONG_DETAILS);
+      accountEmail = match.docs[0].data().email;
+    }
+
+    const { uid } = await verifyPassword(accountEmail, password);
+
+    const user = await auth.getUser(uid);
+    const profile = await users.doc(uid).get();
+    if (user.disabled || profile.data()?.status === 'deactivated') {
+      throw new HttpError(403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Contact SafeVoice support.');
+    }
+    if (!user.emailVerified) {
+      throw new HttpError(403, 'EMAIL_NOT_VERIFIED', 'Please verify your email first.', { email: user.email });
+    }
+
+    const token = await auth.createCustomToken(uid);
+    return { token };
+  }
+
   async function findUser(email) {
     try {
       return await auth.getUserByEmail(email);
@@ -96,5 +131,5 @@ export function createAccountService({ auth, db, otp, now = () => new Date() }) 
     }
   }
 
-  return { signUp, verifyEmail, resendCode };
+  return { signUp, verifyEmail, resendCode, signIn };
 }

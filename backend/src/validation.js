@@ -60,3 +60,15 @@ export function validateOtpRequest(body, { needsCode }) {
   }
   return { email, code };
 }
+
+/** Sign-in accepts an email or a Cameroon phone number, plus the password. */
+export function validateSignIn(body) {
+  const identifier = text(body.identifier);
+  const password = typeof body.password === 'string' ? body.password : '';
+  const email = normalizeEmail(identifier);
+  const phone = email ? null : normalizeCameroonPhone(identifier);
+  if ((!email && !phone) || !password) {
+    throw new HttpError(400, 'VALIDATION', 'Enter your phone number or email, and your password.');
+  }
+  return { email, phone, password };
+}
