@@ -9,9 +9,9 @@ import {
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 
 SplashScreen.preventAutoHideAsync();
@@ -33,7 +33,6 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AuthProvider>
-        <AnimatedSplashOverlay />
         <RootNavigator />
       </AuthProvider>
     </ThemeProvider>
@@ -46,6 +45,12 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const { user, role, loading } = useAuth();
+
+  // Hide the splash screen once fonts are loaded and we know who is signed in.
+  useEffect(() => {
+    if (!loading) SplashScreen.hideAsync();
+  }, [loading]);
+
   if (loading) return null;
 
   const isAdmin = !!user && role === 'admin';

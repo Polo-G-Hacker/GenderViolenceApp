@@ -261,8 +261,14 @@ export default function SignUpScreen() {
               checked={acceptedTerms}
               onChange={update('acceptedTerms', setAcceptedTerms)}
               error={errors.acceptedTerms}>
-              I agree to the <Text style={styles.inlineLink}>Terms</Text> and{' '}
-              <Text style={styles.inlineLink}>Privacy Policy</Text>
+              I agree to the{' '}
+              <Text style={styles.inlineLink} onPress={() => router.push('/terms')} accessibilityRole="link">
+                Terms
+              </Text>{' '}
+              and{' '}
+              <Text style={styles.inlineLink} onPress={() => router.push('/privacy')} accessibilityRole="link">
+                Privacy Policy
+              </Text>
             </Checkbox>
 
             {!!errors.form && <Text style={styles.error}>{errors.form}</Text>}

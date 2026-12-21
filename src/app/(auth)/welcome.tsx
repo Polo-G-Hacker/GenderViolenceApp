@@ -39,8 +39,15 @@ export default function WelcomeScreen() {
         </View>
 
         <Text style={styles.terms}>
-          By continuing you agree to our <Text style={styles.link}>Terms</Text> and{' '}
-          <Text style={styles.link}>Privacy Policy</Text>.
+          By continuing you agree to our{' '}
+          <Text style={styles.link} onPress={() => router.push('/terms')} accessibilityRole="link">
+            Terms
+          </Text>{' '}
+          and{' '}
+          <Text style={styles.link} onPress={() => router.push('/privacy')} accessibilityRole="link">
+            Privacy Policy
+          </Text>
+          .
         </Text>
       </SafeAreaView>
     </View>
