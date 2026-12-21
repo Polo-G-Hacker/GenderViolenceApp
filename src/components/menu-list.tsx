@@ -13,6 +13,8 @@ export type MenuItem = {
   highlight?: boolean;
   /** Hides the chevron (for actions rather than pages). */
   action?: boolean;
+  /** Small grey label instead of the chevron, e.g. "Soon". */
+  badge?: string;
 };
 
 /** A card with rows separated by lines, like the Profile settings list in Stitch. */
@@ -31,7 +33,11 @@ export function MenuList({ items }: { items: MenuItem[] }) {
               <Ionicons name={item.icon} size={20} color={red ? Brand.primary : Brand.textMuted} />
             </View>
             <Text style={[styles.label, item.danger && styles.labelDanger]}>{item.label}</Text>
-            {!item.action && <Ionicons name="chevron-forward" size={20} color={Brand.textMuted} />}
+            {item.badge ? (
+              <Text style={styles.badge}>{item.badge}</Text>
+            ) : (
+              !item.action && <Ionicons name="chevron-forward" size={20} color={Brand.textMuted} />
+            )}
           </Pressable>
         );
       })}
@@ -60,4 +66,13 @@ const styles = StyleSheet.create({
   iconBoxGrey: { backgroundColor: Brand.surfaceSubtle },
   label: { ...Type.titleMd, flex: 1, color: Brand.text },
   labelDanger: { color: Brand.primary },
+  badge: {
+    ...Type.labelSm,
+    color: Brand.textMuted,
+    backgroundColor: Brand.surfaceSubtle,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
 });

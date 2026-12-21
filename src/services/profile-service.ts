@@ -2,7 +2,7 @@
  * The signed-in user's own profile, through the backend (GET/PATCH /me).
  * Writes go through the backend because the Firestore rules don't let the app write profiles.
  */
-import { getJson, patchJson } from '@/services/api-client';
+import { getJson, patchJson, postJson } from '@/services/api-client';
 
 export type Profile = {
   fullName: string;
@@ -25,6 +25,11 @@ export function updateMyProfile(changes: ProfileChanges): Promise<Profile> {
   return patchJson<Profile>('/me', changes, { auth: true });
 }
 
+/** Checks the current password; on success, every session of the account ends (sign in again). */
+export function changeMyPassword(currentPassword: string, newPassword: string): Promise<{ changed: true }> {
+  return postJson('/me/password', { currentPassword, newPassword }, { auth: true });
+}
+
 /** "Amina Ndi" -> "AN", "Elmine" -> "EL" */
 export function initials(fullName: string) {
   const words = fullName.trim().split(/\s+/).filter(Boolean);
@@ -37,4 +42,11 @@ export function initials(fullName: string) {
 export function memberSince(createdAt?: string) {
   if (!createdAt) return '';
   return new Date(createdAt).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}
+
+/** "+237699418210" -> "+237 6 99 41 82 10" (as in the Stitch design) */
+export function formatPhone(phone: string) {
+  const digits = phone.replace(/\D/g, '').replace(/^237/, '');
+  if (digits.length !== 9) return phone;
+  return `+237 ${digits[0]} ${digits.slice(1, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 7)} ${digits.slice(7)}`;
 }

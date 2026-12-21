@@ -92,6 +92,9 @@ export function createFakeAuth() {
     async updateUser(uid, changes) {
       users.set(uid, { ...users.get(uid), ...changes });
     },
+    async revokeRefreshTokens(uid) {
+      users.set(uid, { ...users.get(uid), sessionsRevokedAt: Date.now() });
+    },
     async deleteUser(uid) {
       users.delete(uid);
     },

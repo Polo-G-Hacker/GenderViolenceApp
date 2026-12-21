@@ -3,11 +3,15 @@
  * a user may change themselves. Email and role can't be changed here.
  */
 import { HttpError } from '../errors.js';
-import { validateProfileUpdate } from '../validation.js';
+import { validatePasswordChange, validateProfileUpdate } from '../validation.js';
 
 const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'role', 'createdAt'];
 
-export function createProfileService({ auth, db, now = () => new Date() }) {
+/**
+ * @param deps.verifyPassword (email, password) => Promise<{ uid }>, from services/password-service.js.
+ *        Only needed for changePassword.
+ */
+export function createProfileService({ auth, db, verifyPassword, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function getProfile(uid) {
@@ -33,7 +37,32 @@ export function createProfileService({ auth, db, now = () => new Date() }) {
     return getProfile(uid);
   }
 
-  return { getProfile, updateProfile };
+  /**
+   * Checks the current password, sets the new one, then ends every session of this account
+   * (on all phones), so anyone who knew the old password is signed out.
+   */
+  async function changePassword(uid, body) {
+    const { currentPassword, newPassword } = validatePasswordChange(body);
+    const user = await auth.getUser(uid);
+
+    try {
+      await verifyPassword(user.email, currentPassword);
+    } catch (error) {
+      if (error instanceof HttpError && error.code === 'INVALID_CREDENTIALS') {
+        throw new HttpError(400, 'VALIDATION', 'Your current password is not correct.', {
+          fields: { currentPassword: 'Your current password is not correct.' },
+        });
+      }
+      throw error;
+    }
+
+    await auth.updateUser(uid, { password: newPassword });
+    await auth.revokeRefreshTokens(uid);
+    await users.doc(uid).update({ passwordChangedAt: now() });
+    return { changed: true };
+  }
+
+  return { getProfile, updateProfile, changePassword };
 }
 
 function pick(data) {
