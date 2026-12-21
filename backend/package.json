@@ -1,0 +1,13 @@
+{
+  "name": "safevoice-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Express API for SafeVoice: accounts, OTP by email, admin.",
+  "type": "module",
+  "scripts": {
+    "test-email": "node --env-file=.env scripts/send-test-email.js"
+  },
+  "engines": {
+    "node": ">=20.6"
+  }
+}
