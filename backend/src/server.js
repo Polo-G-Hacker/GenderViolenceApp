@@ -15,14 +15,16 @@ const accounts = createAccountService({ auth, db, otp });
 
 createApp({ accounts }).listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);
-  for (const address of localAddresses()) {
-    console.log(`  From your phone (same Wi-Fi): http://${address}:${config.port}`);
+  for (const { name, address } of localAddresses()) {
+    console.log(`  http://${address}:${config.port}   [${name}]`);
   }
+  console.log('  Use the address of your Wi-Fi adapter in the app\'s .env.local');
 });
 
 function localAddresses() {
-  return Object.values(networkInterfaces())
-    .flat()
-    .filter((net) => net && net.family === 'IPv4' && !net.internal)
-    .map((net) => net.address);
+  return Object.entries(networkInterfaces()).flatMap(([name, nets]) =>
+    (nets ?? [])
+      .filter((net) => net.family === 'IPv4' && !net.internal)
+      .map((net) => ({ name, address: net.address })),
+  );
 }

@@ -32,6 +32,12 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "SafeVoice uses your location once to find your city and neighbourhood. Your exact position is never stored or shared."
+        }
       ]
     ],
     "experiments": {

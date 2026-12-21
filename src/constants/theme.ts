@@ -82,7 +82,7 @@ export const Brand = {
 /** Corner roundness from the Stitch design. */
 export const Radius = {
   sm: 8,
-  field: 12,
+  field: 16,
   button: 16,
   lg: 24,
   hero: 32,
@@ -111,4 +111,16 @@ export const Type = {
   bodySm: { fontFamily: AppFonts.body, fontSize: 12, lineHeight: 18, letterSpacing: 0.1 },
   labelLg: { fontFamily: AppFonts.headingSemiBold, fontSize: 16, lineHeight: 20, letterSpacing: 0.1 },
   labelMd: { fontFamily: AppFonts.headingSemiBold, fontSize: 14, lineHeight: 18, letterSpacing: 0.1 },
+  labelSm: { fontFamily: AppFonts.headingSemiBold, fontSize: 12, lineHeight: 16, letterSpacing: 0.2 },
+} as const;
+
+/** The soft shadow Stitch puts under fields and buttons: 0 2px 8px rgba(31,31,31,0.04). */
+export const Shadow = {
+  soft: {
+    shadowColor: '#1F1F1F',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 1,
+  },
 } as const;
