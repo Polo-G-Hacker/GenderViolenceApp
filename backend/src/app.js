@@ -1,0 +1,38 @@
+/**
+ * Builds the Express app. It receives its services as arguments,
+ * so tests can pass fake ones and never touch the real Firebase or Brevo.
+ */
+import express from 'express';
+
+import { HttpError } from './errors.js';
+import { createAuthRouter } from './routes/auth-routes.js';
+
+export function createApp({ accounts }) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '20kb' }));
+
+  app.get('/health', (req, res) => res.json({ ok: true }));
+  app.use('/auth', createAuthRouter(accounts));
+
+  app.use((req, res) => {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'This route does not exist.' } });
+  });
+
+  // Every error ends here. Express 5 also catches errors thrown in async routes.
+  // eslint-disable-next-line no-unused-vars
+  app.use((error, req, res, next) => {
+    if (error instanceof HttpError) {
+      const { cause, ...details } = error.details;
+      if (cause) console.error(`[${error.code}]`, cause);
+      return res.status(error.status).json({ error: { code: error.code, message: error.message, ...details } });
+    }
+    if (error.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: { code: 'BAD_JSON', message: 'The request body is not valid JSON.' } });
+    }
+    console.error(error); // never sent to the app: it may contain internal details
+    res.status(500).json({ error: { code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' } });
+  });
+
+  return app;
+}

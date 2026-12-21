@@ -12,6 +12,16 @@ function required(name) {
 }
 
 export const config = {
+  port: Number(process.env.PORT) || 4000,
+  firebase: {
+    serviceAccountPath: required('FIREBASE_SERVICE_ACCOUNT_PATH'),
+  },
+  otp: {
+    secret: required('OTP_SECRET'),
+    minutesValid: 10,
+    resendAfterSeconds: 45,
+    maxAttempts: 5,
+  },
   brevo: {
     apiKey: required('BREVO_API_KEY'),
     senderEmail: required('BREVO_SENDER_EMAIL'),
