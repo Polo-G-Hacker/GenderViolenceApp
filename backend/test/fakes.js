@@ -71,6 +71,13 @@ export function createFakeAuth() {
       if (!user) throw authError('auth/user-not-found');
       return { ...user };
     },
+    /** Tests sign in with the fake token "token-for-<uid>". */
+    async verifyIdToken(token) {
+      const uid = token.startsWith('token-for-') ? token.slice('token-for-'.length) : null;
+      const user = uid && users.get(uid);
+      if (!user) throw authError('auth/argument-error');
+      return { uid, role: user.customClaims?.role };
+    },
     async createCustomToken(uid) {
       return `custom-token-for-${uid}`;
     },

@@ -17,19 +17,21 @@ type Props = {
   badge: string;
   intro: string;
   items: DashboardItem[];
+  /** Users sign out from the Profile tab; the admin dashboard keeps its own button. */
+  showSignOut?: boolean;
 };
 
 /**
  * TEMPORARY dashboard used by the user and admin home screens until the
  * real features (feed, reports, moderation...) are built by the team.
  */
-export function DashboardPlaceholder({ badge, intro, items }: Props) {
+export function DashboardPlaceholder({ badge, intro, items, showSignOut = true }: Props) {
   const { user } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    if (user) getMyProfile(user.uid).then(setProfile).catch(() => setProfile(null));
+    if (user) getMyProfile().then(setProfile).catch(() => setProfile(null));
   }, [user]);
 
   const name = profile?.fullName ?? user?.displayName ?? '';
@@ -73,15 +75,17 @@ export function DashboardPlaceholder({ badge, intro, items }: Props) {
           ))}
         </View>
 
-        <Button
-          title="Sign out"
-          variant="outline"
-          loading={signingOut}
-          onPress={async () => {
-            setSigningOut(true);
-            await signOut().finally(() => setSigningOut(false));
-          }}
-        />
+        {showSignOut && (
+          <Button
+            title="Sign out"
+            variant="outline"
+            loading={signingOut}
+            onPress={async () => {
+              setSigningOut(true);
+              await signOut().finally(() => setSigningOut(false));
+            }}
+          />
+        )}
       </ScrollView>
     </SafeAreaView>
   );

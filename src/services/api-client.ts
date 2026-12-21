@@ -1,7 +1,10 @@
 /**
  * The one place that calls the SafeVoice backend.
- * Screens and services use `postJson`; they never call `fetch` themselves.
+ * Services use `postJson`, `getJson` and `patchJson`; screens never call `fetch` themselves.
+ * With `{ auth: true }`, the signed-in user's Firebase ID token is sent, so the backend
+ * knows who is asking (see backend/src/middleware/require-auth.js).
  */
+import { auth } from '@/lib/firebase';
 
 /** Set in the `.env.local` file at the project root (see `.env.local.example`). */
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
@@ -21,20 +24,30 @@ export class ApiError extends Error {
 
 const OFFLINE_MESSAGE = "We can't reach SafeVoice right now. Check your connection and try again.";
 
-export async function postJson<T>(path: string, body: unknown, timeoutMs = 15_000): Promise<T> {
+type Options = { auth?: boolean; timeoutMs?: number };
+
+async function request<T>(method: string, path: string, body: unknown, options: Options = {}): Promise<T> {
   if (!API_URL) {
     throw new ApiError('The app is not connected to the server (EXPO_PUBLIC_API_URL is missing).', 'NO_API_URL', 0);
   }
 
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (options.auth) {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) throw new ApiError('Please sign in again.', 'NOT_SIGNED_IN', 401);
+    headers.authorization = `Bearer ${token}`;
+  }
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 15_000);
 
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(body),
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
   } catch {
@@ -51,3 +64,7 @@ export async function postJson<T>(path: string, body: unknown, timeoutMs = 15_00
   }
   return json as T;
 }
+
+export const getJson = <T>(path: string, options?: Options) => request<T>('GET', path, undefined, options);
+export const postJson = <T>(path: string, body: unknown, options?: Options) => request<T>('POST', path, body, options);
+export const patchJson = <T>(path: string, body: unknown, options?: Options) => request<T>('PATCH', path, body, options);

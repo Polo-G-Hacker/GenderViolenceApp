@@ -72,3 +72,41 @@ export function validateSignIn(body) {
   }
   return { email, phone, password };
 }
+
+/**
+ * Profile changes: every field is optional, but at least one must be sent.
+ * Email and role are not accepted here on purpose.
+ */
+export function validateProfileUpdate(body) {
+  const fields = {};
+  const changes = {};
+
+  if (body.fullName !== undefined) {
+    const fullName = text(body.fullName);
+    if (fullName.length < 2 || fullName.length > 80) fields.fullName = 'Enter your full name.';
+    else changes.fullName = fullName;
+  }
+  if (body.phone !== undefined) {
+    const phone = normalizeCameroonPhone(body.phone);
+    if (!phone) fields.phone = 'Enter a 9-digit Cameroon number, e.g. 6 70 00 00 00.';
+    else changes.phone = phone;
+  }
+  if (body.city !== undefined) {
+    const city = text(body.city);
+    if (!city || city.length > 60) fields.city = 'Choose your city.';
+    else changes.city = city;
+  }
+  if (body.neighbourhood !== undefined) {
+    const neighbourhood = text(body.neighbourhood);
+    if (!neighbourhood || neighbourhood.length > 60) fields.neighbourhood = 'Choose your neighbourhood.';
+    else changes.neighbourhood = neighbourhood;
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new HttpError(400, 'VALIDATION', 'Some fields need your attention.', { fields });
+  }
+  if (Object.keys(changes).length === 0) {
+    throw new HttpError(400, 'VALIDATION', 'Nothing to change.');
+  }
+  return changes;
+}

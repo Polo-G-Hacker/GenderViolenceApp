@@ -40,7 +40,7 @@ export default function RootLayout() {
 }
 
 /**
- * The gates: signed-out users only reach (auth), users reach (tabs), admins reach (admin).
+ * The gates: signed-out users only reach (auth), users reach (user), admins reach (admin).
  * When the session or the role changes, Expo Router moves to the right group by itself.
  */
 function RootNavigator() {
@@ -61,7 +61,7 @@ function RootNavigator() {
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       <Stack.Protected guard={!!user && !isAdmin}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(user)" />
       </Stack.Protected>
       <Stack.Protected guard={isAdmin}>
         <Stack.Screen name="(admin)" />
