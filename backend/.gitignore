@@ -1,0 +1,7 @@
+# Dependencies
+node_modules/
+
+# Secrets: never commit these
+.env
+*.local
+*service-account*.json
