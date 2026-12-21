@@ -15,7 +15,7 @@ A community safety app for Cameroon: people can sign up privately, report incide
 
 The app talks to the backend; the backend talks to **Firebase** (Authentication + Firestore) and **Brevo** (sends the verification emails). Secret keys live only on the backend, never in the app or in Git.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the folder rules and the branch workflow.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for what every folder and file does, where to put new code, and the branch workflow.
 
 ## Run it on your computer
 
@@ -41,7 +41,7 @@ cp .env.example .env
 Fill in `backend/.env` (every line is explained in `.env.example`). Ask a teammate **in person** for the Firebase service account key and the Brevo key: never send them on WhatsApp or commit them.
 
 ```bash
-npm test               # 20 automated tests, no real Firebase needed
+npm test               # 26 automated tests, no real Firebase needed
 npm run check-firebase # checks the connection to Firebase
 npm run dev            # starts the API and prints its addresses
 ```

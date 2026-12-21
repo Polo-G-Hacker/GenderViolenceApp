@@ -17,7 +17,7 @@ const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
 const accounts = createAccountService({ auth, db, otp, verifyPassword });
 
-const profiles = createProfileService({ auth, db });
+const profiles = createProfileService({ auth, db, verifyPassword });
 const requireAuth = createRequireAuth(auth);
 
 createApp({ accounts, profiles, requireAuth }).listen(config.port, '0.0.0.0', () => {

@@ -1,155 +1,455 @@
-# Project Architecture & Developer Guide
+# SafeVoice — Architecture & Developer Guide
 
-This document explains where every type of file belongs in the repository and defines the Git branching and merge workflow for all contributors.
+This guide explains **what every folder and file does**, how the pieces talk to each other, **where to put new code**, and the **Git workflow** the team follows. Read it before you add a screen or a backend route.
 
----
-
-## 1. Tech Stack Overview
-
-The mobile application lives in [`GenderViolenceApp/`](./GenderViolenceApp/) and is built with:
-
-- **Framework:** React Native (`0.88.1`) + Expo (`~58.1.0`)
-- **Routing:** Expo Router (`~58.0.33`) with typed routes (`src/app/`)
-- **Path Aliases** (configured in [`GenderViolenceApp/tsconfig.json`](./GenderViolenceApp/tsconfig.json)):
-  - `@/*` → `./src/*`
-  - `@/assets/*` → `./assets/*`
+For the setup on your computer (`.env` files, starting the servers), see [README.md](README.md).
 
 ---
 
-## 2. Repository Structure
+## 1. The big picture
 
-```text
-Gender-Violence-And-Kidnapping-Mobile-App/
-├── ARCHITECTURE.md                  # This file (architecture & Git workflow)
-├── README.md                        # Repository overview
-└── GenderViolenceApp/               # Expo / React Native mobile app
-    ├── app.json                     # Expo config, app metadata, plugins, icons
-    ├── package.json                 # Dependencies and npm scripts
-    ├── tsconfig.json                # TypeScript compiler & path alias config
-    ├── AGENTS.md                    # Expo/React Native agent guidelines
-    ├── assets/                      # Static media (images, icons, fonts)
-    │   └── images/                  # App icons, splash assets, illustrations
-    ├── scripts/                     # Utility/maintenance scripts (e.g. reset-project.js)
-    └── src/                         # Application source code
-        ├── app/                     # Expo Router screens & layouts ONLY
-        │   ├── _layout.tsx          # Root layout / theme & tab navigation wrapper
-        │   ├── index.tsx            # Home / entry screen
-        │   └── explore.tsx          # Example/secondary screen
-        ├── components/              # Reusable UI & feature components
-        │   ├── ui/                  # Low-level generic UI primitives
-        │   └── *.tsx                # Shared/feature components (and *.web.tsx)
-        ├── constants/               # App constants & theme tokens (e.g. theme.ts)
-        ├── hooks/                   # Custom React hooks (use-*.ts)
-        ├── global.css               # Global styles (web)
-        │
-        │   # Create the folders below under src/ as features are added:
-        ├── services/                # API clients, location/SOS, storage, notifications
-        ├── contexts/                # React Context providers (or src/store/ for state)
-        ├── types/                   # Shared TypeScript interfaces & types
-        └── utils/                   # Pure helper functions, formatters, validators
+SafeVoice has three parts:
+
+```mermaid
+flowchart TD
+    A["Mobile app<br/>src/ (Expo, React Native)"] -->|"HTTP requests (JSON)<br/>+ sign-in token"| B["Backend API<br/>backend/ (Node.js, Express)"]
+    B -->|"accounts, profiles, data"| C["Firebase<br/>Authentication + Firestore"]
+    B -->|"verification emails"| D["Brevo"]
+    A -.->|"reads own profile<br/>(allowed by firestore.rules)"| C
 ```
 
----
+| Part | Folder | Job |
+|---|---|---|
+| **Mobile app** | `src/` | What users see: screens, buttons, forms. It never holds secret keys. |
+| **Backend API** | `backend/` | The rules of SafeVoice: creates accounts, sends and checks email codes, checks who is signed in, saves profiles. It holds the secret keys. |
+| **Firebase** | (online service) | **Authentication** stores emails and passwords (hashed). **Firestore** is the database: `users`, `otpCodes`, `auditLogs`... |
+| **Brevo** | (online service) | Sends the verification-code emails. |
 
-## 3. Where to Create Each Type of File
-
-Use this table as the single source of truth before creating any new file inside `GenderViolenceApp/`.
-
-| File Type | Where to Create It | Naming & Rules |
-| --- | --- | --- |
-| **Screen / Page / Route** | `GenderViolenceApp/src/app/` | Every file in `src/app/` becomes a route in Expo Router (e.g., `sos.tsx`, `report.tsx`, `contacts/[id].tsx`). Use `_layout.tsx` for stack/tab navigators and `(group)/` folders for route groups. **Never** place components, hooks, or helpers inside `src/app/`. |
-| **Reusable Component** | `GenderViolenceApp/src/components/` | Use `kebab-case.tsx` (e.g., `sos-button.tsx`, `incident-card.tsx`). Place web/iOS/Android-specific overrides alongside using `.web.tsx`, `.ios.tsx`, or `.android.tsx`. |
-| **Generic UI Primitive** | `GenderViolenceApp/src/components/ui/` | Small, reusable building blocks (buttons, modals, inputs, badges, collapsible sections) in `kebab-case.tsx`. |
-| **Custom Hook** | `GenderViolenceApp/src/hooks/` | Prefix with `use-` in `kebab-case.ts` (e.g., `use-location.ts`, `use-emergency-contacts.ts`). Platform variants use `.web.ts`, `.ios.ts`, `.android.ts`. |
-| **Constants & Theme Tokens** | `GenderViolenceApp/src/constants/` | Colors, spacing, typography, emergency hotline numbers, API endpoints, and static config (e.g., `theme.ts`, `hotlines.ts`). |
-| **API / Device Services** | `GenderViolenceApp/src/services/` | Backend API calls, GPS/location tracking, SMS/SOS triggers, push notifications, and local storage wrappers (e.g., `api-client.ts`, `location-service.ts`). |
-| **State / Context Providers** | `GenderViolenceApp/src/contexts/` (or `src/store/`) | App-wide state such as authentication, active SOS status, or user preferences (e.g., `auth-context.tsx`, `alert-context.tsx`). |
-| **TypeScript Types & Models** | `GenderViolenceApp/src/types/` | Shared domain types, API payloads, and navigation param types (e.g., `incident.ts`, `contact.ts`, `user.ts`). |
-| **Utility / Helper Functions** | `GenderViolenceApp/src/utils/` | Pure, stateless helper functions—date formatting, form validation, coordinate formatting, etc. (e.g., `validation.ts`, `format-date.ts`). |
-| **Images, Icons & Fonts** | `GenderViolenceApp/assets/` | Put images in `assets/images/` (and fonts in `assets/fonts/`). Import them using `@/assets/...`. |
-| **Global / Module Styles** | `GenderViolenceApp/src/global.css` or next to the component | Web CSS modules (`*.module.css`) live beside the component they style. |
-| **Tests** | `GenderViolenceApp/__tests__/` or alongside the file (`*.test.ts(x)`) | Keep test naming consistent with the module under test (e.g., `validation.test.ts`). |
-| **App Configuration** | `GenderViolenceApp/app.json` | Permissions, app name, splash screen, icons, and Expo config plugins. |
-
-### Files You Should Never Create or Edit Manually
-
-- **`ios/` and `android/`**: Managed by Expo Continuous Native Generation (CNG). Configure native permissions and settings in `GenderViolenceApp/app.json` instead.
-- **`node_modules/`, `.expo/`**: Generated locally; never commit these.
+**The golden rule: one job per folder.** A screen never talks to Firebase or Brevo directly; a backend route never contains business rules. When something changes, you know which single file to open.
 
 ---
 
-## 4. Coding & Dependency Conventions
+## 2. Tech stack
 
-1. **File Naming:** Follow `kebab-case` for files and folders inside `src/` (matching existing files such as `themed-text.tsx`, `use-color-scheme.ts`, and `app-tabs.tsx`).
-2. **Imports:** Prefer path aliases (`@/components/...`, `@/hooks/...`, `@/constants/...`, `@/assets/...`) over deep relative paths (`../../../`).
-3. **Installing Packages:** Run commands inside `GenderViolenceApp/` and always install Expo/React Native packages with:
-   ```bash
-   npx expo install <package-name>
+| Layer | Technology |
+|---|---|
+| App framework | React Native `0.88` + Expo SDK `58`, TypeScript |
+| Navigation | Expo Router (file-based routing, typed routes) |
+| Sign-in on the phone | Firebase JS SDK (`firebase`), session saved with AsyncStorage |
+| Backend | Node.js 22+, Express 5, `firebase-admin` |
+| Database | Cloud Firestore |
+| Emails | Brevo transactional email API |
+| Backend tests | Node's built-in test runner (`node --test`), with fake Firebase |
+| Design source | Google Stitch (exported HTML gives the exact colours, sizes, fonts) |
+| Fonts | Plus Jakarta Sans (titles, buttons), Instrument Sans (text) |
+
+**Path aliases** (in `tsconfig.json`): `@/...` means `src/...`, and `@/assets/...` means `assets/...`. Always write `import { Button } from '@/components/ui/button'`, never `../../../components/ui/button`.
+
+---
+
+## 3. How one action travels through the code
+
+Every feature follows the same path. Example: a user changes their neighbourhood in **Edit profile** and taps **Save changes**.
+
+```text
+1. SCREEN         src/app/(account)/edit-profile.tsx    checks the fields, calls updateMyProfile(...)
+2. APP SERVICE    src/services/profile-service.ts       says WHERE: PATCH /me, with { auth: true }
+3. API CLIENT     src/services/api-client.ts            sends it, adds "Authorization: Bearer <token>"
+        │  ── internet ──
+4. ROUTE          backend/src/routes/me-routes.js       PATCH /me → profiles.updateProfile(req.user.uid, body)
+5. MIDDLEWARE     backend/src/middleware/require-auth.js checks the token with Firebase → req.user = { uid, role }
+6. BACKEND SERVICE backend/src/services/profile-service.js validates, refuses a phone already used, saves
+7. FIREBASE       Firestore users/{uid} is updated
+        │  ── the answer comes back the same way ──
+8. SCREEN         closes; the Profile tab reloads. If it failed, the error appears under the right field.
+```
+
+**Security idea:** the backend always takes the user's identity from the **verified token** (`req.user.uid`), never from what the app sends. So even a hacked app can only change its own profile.
+
+---
+
+## 4. Top-level files and folders
+
+```text
+GenderViolenceApp/
+├── src/                    # The mobile app (section 5)
+├── backend/                # The API (section 6)
+├── assets/                 # App pictures: icon, splash screen, welcome illustration
+├── firestore.rules         # Who can read/write what in Firestore
+├── app.json                # Expo app settings (name, icons, splash, permissions, plugins)
+├── package.json            # App libraries and npm commands
+├── package-lock.json       # Exact library versions (always commit it with package.json)
+├── tsconfig.json           # TypeScript settings and the @/ path aliases
+├── .env.local.example      # App settings to copy into .env.local (backend address)
+├── .gitignore              # Files Git ignores (.env files, node_modules, keys...)
+├── README.md               # Setup guide
+├── ARCHITECTURE.md         # This guide
+├── AGENTS.md               # Instructions for AI coding assistants (Expo rules)
+├── .claude/, .vscode/      # Editor and assistant settings
+└── LICENSE
+```
+
+| File | When you touch it |
+|---|---|
+| `app.json` | Changing the app name, icon, splash screen, or a permission text (e.g. the location message). Affects everyone: announce it. |
+| `package.json` / `package-lock.json` | Only through `npx expo install <package>`. Commit **both** files. After merging someone's new package, run `npm install`. |
+| `firestore.rules` | When you add a Firestore collection. Edit it in the repo, then **one person** pastes it into Firebase console → Firestore → Rules → Publish. |
+| `.env.local` (not in Git) | Your own backend address, e.g. `EXPO_PUBLIC_API_URL=http://192.168.1.141:4000`. Each teammate has their own. |
+
+---
+
+## 5. The mobile app — `src/`
+
+```text
+src/
+├── app/            # SCREENS ONLY (Expo Router: each file = one screen)
+├── components/     # Reusable UI pieces
+│   └── ui/         #   generic building blocks (button, text field...)
+├── services/       # Talking to the backend and to the phone (location)
+├── providers/      # Information the whole app shares (who is signed in)
+├── lib/            # One-time setup of outside libraries (Firebase)
+├── constants/      # Fixed values: colours, fonts, cities, legal text
+├── hooks/          # Reusable screen behaviour (use-*.ts)
+├── utils/          # Pure helper functions (validation)
+├── types/          # Extra TypeScript type information
+└── global.css      # Web-only font setup, loaded by theme.ts
+```
+
+### 5.1 `src/app/` — screens and navigation
+
+**How Expo Router works:**
+
+- **Every file in `src/app/` is a screen**, and its path is its address: `terms.tsx` → `/terms`.
+- **`index.tsx`** means "the folder itself": `(user)/(tabs)/index.tsx` → `/`.
+- **Folders in `(parentheses)` are groups**: they organise screens and can be locked behind a gate, but they **don't appear in the address**. `(account)/edit-profile.tsx` → `/edit-profile`.
+- **`_layout.tsx` is not a screen**: it is the frame of its folder (a Stack where screens pile up, or Tabs with a bottom bar).
+- **Two files can't have the same address.** Because groups are invisible, `(user)/(tabs)/profile.tsx` and `(admin)/(tabs)/profile.tsx` would both be `/profile`. That's why admin files have their own names (`admin-profile.tsx`, `dashboard.tsx`...).
+- **Only screens and `_layout.tsx` go here.** A helper file in `src/app/` would become a broken screen.
+
+**The gate — who can open what** (`src/app/_layout.tsx`):
+
+| Group | Who can open it | Rule in `_layout.tsx` |
+|---|---|---|
+| `(auth)` | Signed-out people only | `guard={!user}` |
+| `(user)` | Signed-in **users** (role `user`) | `guard={!!user && !isAdmin}` |
+| `(admin)` | Signed-in **admins** (role `admin`) | `guard={isAdmin}` |
+| `(account)` | **Any** signed-in person | `guard={!!user}` |
+| `terms`, `privacy`, `legal` | Everyone | outside every gate |
+
+When someone signs in or out, the gate changes and Expo Router moves them to the right group by itself. Screens never decide this.
+
+**Every file in `src/app/`:**
+
+| File | Address | What it is | Status |
+|---|---|---|---|
+| `_layout.tsx` | — | **Root frame**: loads the fonts, keeps the splash screen until ready, wraps the app in `AuthProvider`, and holds **the gate** above | done |
+| `terms.tsx` | `/terms` | Terms of Use (text in `constants/legal.ts`) | done |
+| `privacy.tsx` | `/privacy` | Privacy Policy (text in `constants/legal.ts`) | done |
+| `legal.tsx` | `/legal` | "Terms and policy" menu: opens one of the two pages above | done |
+| **`(auth)/`** | | **Signed-out area** | |
+| `(auth)/_layout.tsx` | — | Stack; `anchor: 'welcome'` makes Welcome the first screen | done |
+| `(auth)/welcome.tsx` | `/welcome` | Welcome screen: illustration, Create account, Sign in | done |
+| `(auth)/sign-up.tsx` | `/sign-up` | Create your account (name, email, phone, area, password, terms) → sends the code | done |
+| `(auth)/verify-otp.tsx` | `/verify-otp` | Check your email: 6 boxes, resend countdown, Verify → Sign in | done |
+| `(auth)/sign-in.tsx` | `/sign-in` | Welcome back: email + password. Unverified account → sends a code and opens Verify | done |
+| `(auth)/forgot-password.tsx` | `/forgot-password` | Placeholder | **to do** |
+| **`(user)/`** | | **User area** | |
+| `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
+| `(user)/(tabs)/_layout.tsx` | — | **User tab bar**: Home · Chat · Profile | done |
+| `(user)/(tabs)/index.tsx` | `/` | Home tab — temporary dashboard | **to do: home feed** |
+| `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab — "coming soon" | **to do: private chat** |
+| `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done (counts and posts: **to do**) |
+| `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and anonymity — "coming soon" | **to do** |
+| `(user)/blocked-users.tsx` | `/blocked-users` | Blocked users — "coming soon" | **to do** |
+| **`(admin)/`** | | **Admin area** | |
+| `(admin)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` | done |
+| `(admin)/(tabs)/_layout.tsx` | — | **Admin tab bar**: Home · Users · Posts · Profile · Logs | done |
+| `(admin)/(tabs)/dashboard.tsx` | `/dashboard` | Admin Home — temporary dashboard | **to do: monthly report** |
+| `(admin)/(tabs)/manage-users.tsx` | `/manage-users` | Users tab — "coming soon" | **to do: list, activate, deactivate** |
+| `(admin)/(tabs)/manage-posts.tsx` | `/manage-posts` | Posts tab — "coming soon" | **to do: reported / removed posts** |
+| `(admin)/(tabs)/admin-profile.tsx` | `/admin-profile` | Admin Profile: details card, Edit profile, Change password, settings, Log out | done |
+| `(admin)/(tabs)/audit-logs.tsx` | `/audit-logs` | Logs tab — "coming soon" (data: Firestore `auditLogs`) | **to do** |
+| `(admin)/two-factor.tsx` | `/two-factor` | Two-factor authentication — "coming soon" | **to do** |
+| `(admin)/my-actions.tsx` | `/my-actions` | My recent actions — "coming soon" | **to do** |
+| **`(account)/`** | | **Shared pages (users and admins)** | |
+| `(account)/_layout.tsx` | — | Stack | done |
+| `(account)/edit-profile.tsx` | `/edit-profile` | Change name, phone, city, neighbourhood (`PATCH /me`). Email is read-only | done |
+| `(account)/change-password.tsx` | `/change-password` | Current + new password (`POST /me/password`); then signs out everywhere | done |
+| `(account)/help.tsx` | `/help` | Emergency numbers 117 / 118 / 119 (tap to call), support email | done |
+| `(account)/notifications.tsx` | `/notifications` | Notification preferences — "coming soon" | **to do** |
+
+**Why are Edit profile and Help outside `(tabs)`?** A screen inside `(tabs)/` gets the tab bar. Pages like Edit profile open **on top** of the tabs, like a new page, and Back returns to the tab.
+
+### 5.2 `src/components/` — reusable UI pieces
+
+`ui/` holds **generic** pieces any app could use. The other files are **SafeVoice-specific**.
+
+| File | What it draws | Used by |
+|---|---|---|
+| `ui/button.tsx` | The red filled button and the white outlined button (`variant="outline"`), with a spinner (`loading`) that blocks double taps | almost every screen |
+| `ui/text-field.tsx` | Label + icon + input + error message; `secure` adds the eye button; `prefix="+237"` for phones. Also exports `fieldStyles` and the `IconName` type | sign-up, sign-in, edit profile, change password |
+| `ui/select-field.tsx` | Dropdown that opens a bottom sheet list; `allowCustom` adds "Not in the list? Type it" | sign-up, edit profile (city, neighbourhood) |
+| `ui/checkbox.tsx` | Checkbox with text that can contain links | sign-up (terms) |
+| `ui/otp-input.tsx` | The 6 code boxes (one hidden input underneath, so paste and autofill work) | verify-otp |
+| `safevoice-logo.tsx` | Red shield in a pink circle + "SafeVoice" | welcome, sign-in, dashboards |
+| `auth-header.tsx` | Back button + optional "Private & encrypted" badge | sign-up, verify-otp, legal pages |
+| `page-header.tsx` | Back button + page title | edit profile, help, change password, coming-soon pages |
+| `menu-list.tsx` | Card of rows (icon, label, chevron); options `danger` (red), `highlight`, `action`, `badge` ("Soon") | both profiles, help, legal |
+| `tab-bar.tsx` | `useTabBarOptions()` and `tabIcon()`: the shared look of both tab bars (colours, height, safe area) | both `(tabs)/_layout.tsx` |
+| `coming-soon.tsx` | **Temporary** "coming soon" page. Replace the screen file using it when you build the real feature | placeholders |
+| `dashboard-placeholder.tsx` | **Temporary** home with greeting, area and feature cards | user Home, admin Home |
+| `legal-page.tsx` | Displays a legal document from `constants/legal.ts` | terms, privacy |
+
+### 5.3 `src/services/` — talking to the outside world
+
+Screens call these functions. **Screens never call `fetch` themselves.**
+
+| File | What it does |
+|---|---|
+| `api-client.ts` | **The only file that calls the backend.** `getJson`, `postJson`, `patchJson`. With `{ auth: true }` it attaches the signed-in user's token. Handles timeouts and "no connection", and turns backend errors into an `ApiError` (`code`, `message`, `fields` for field errors). Reads the backend address from `EXPO_PUBLIC_API_URL` |
+| `auth-service.ts` | `signUp`, `verifyOtp`, `resendOtp`, `signIn` (backend check, then Firebase session), `signOut` |
+| `profile-service.ts` | `getMyProfile`, `updateMyProfile`, `changeMyPassword` (all through `/me`), and display helpers `initials`, `memberSince`, `formatPhone` |
+| `location-service.ts` | "Use my current location": GPS once, **on the phone**, to find the city and neighbourhood names. The position is never stored or sent |
+
+### 5.4 `src/providers/`, `src/lib/`, `src/hooks/`, `src/utils/`, `src/types/`
+
+| File | What it does |
+|---|---|
+| `providers/auth-provider.tsx` | Follows Firebase's sign-in state and shares `{ user, role, loading }` with the whole app through `useAuth()`. The role comes from the token's custom claim (set by `npm run set-role`) |
+| `lib/firebase.ts` | Starts Firebase **once**: `auth` (with the session saved on the phone) and `db` (Firestore) |
+| `hooks/use-countdown.ts` | `useCountdown(seconds)` and `formatSeconds()`: the "Resend in 01:40" timer |
+| `utils/validation.ts` | Pure functions that return an error message or `undefined`: email, Cameroon phone (`normalizeCameroonPhone`), name, passwords. **The backend repeats the same rules** in `backend/src/validation.js` |
+| `types/firebase-auth-rn.d.ts` | Tells TypeScript that Firebase's React Native function `getReactNativePersistence` exists |
+
+### 5.5 `src/constants/` — fixed values
+
+| File | What it holds |
+|---|---|
+| `theme.ts` | **Design tokens from Stitch**: `Brand` (colours), `Radius` (corners), `Spacing`, `AppFonts`, `Type` (text styles like `Type.bodyMd`), `Shadow`. Never type a colour like `'#C62828'` in a screen: use `Brand.primary`. Add new tokens; don't rename existing ones |
+| `areas.ts` | Cities and neighbourhoods offered in the pickers. **Add more here** |
+| `legal.ts` | The text of the Terms of Use and Privacy Policy (draft to be reviewed) |
+| `firebase-config.ts` | Which Firebase project the app uses. These values are public by design; security comes from sign-in and `firestore.rules` |
+
+---
+
+## 6. The backend — `backend/`
+
+```text
+backend/
+├── src/
+│   ├── server.js          # starts the real API
+│   ├── app.js             # builds the Express app: routes + error handler
+│   ├── config.js          # reads .env
+│   ├── firebase.js        # connects to Firebase (admin)
+│   ├── errors.js          # HttpError
+│   ├── validation.js      # checks every field the app sends
+│   ├── routes/            # the URLs
+│   ├── middleware/        # checks that run before a route
+│   ├── services/          # the rules of SafeVoice
+│   └── emails/            # what the emails look like
+├── scripts/               # tools you run by hand
+├── test/                  # automated tests + fakes
+├── assets/email/          # the logo shown in emails
+├── .env.example           # list of settings (copy to .env, never commit .env)
+└── package.json           # backend libraries and npm commands
+```
+
+### 6.1 Core files
+
+| File | What it does |
+|---|---|
+| `src/server.js` | Starts the **real** API: creates the services with the real Firebase and Brevo, then listens on port 4000 and prints the addresses to use from your phone |
+| `src/app.js` | `createApp({ accounts, profiles, requireAuth })`: JSON parsing, `/health`, the routes, and **one error handler** that turns every error into a calm JSON message. Services are passed in, so tests can pass fakes |
+| `src/config.js` | Reads `.env` once and stops with a clear message if a setting is missing. Also holds the OTP rules (10 minutes, 100 s resend, 5 tries) |
+| `src/firebase.js` | Connects with the **service account key** (secret, kept outside the repo). Exports `auth` and `db` |
+| `src/errors.js` | `HttpError(status, code, message, details)`: an error the app can show, e.g. `409 PHONE_IN_USE` |
+| `src/validation.js` | Checks sign-up, sign-in, OTP, profile and password-change data. **Never trust the app**: anyone can call the API directly |
+
+### 6.2 `src/routes/` — the URLs
+
+Routes only translate HTTP ↔ a service call. **No rules inside.**
+
+| File | Routes |
+|---|---|
+| `auth-routes.js` | `POST /auth/sign-up`, `POST /auth/verify-otp`, `POST /auth/resend-otp`, `POST /auth/sign-in` (public: no sign-in needed) |
+| `me-routes.js` | `GET /me`, `PATCH /me`, `POST /me/password` (all behind `requireAuth`) |
+
+### 6.3 `src/middleware/`
+
+| File | What it does |
+|---|---|
+| `require-auth.js` | `requireAuth`: reads `Authorization: Bearer <token>`, checks it with Firebase (also refuses revoked sessions), then sets `req.user = { uid, role }`. No valid token → **401**. `requireAdmin`: after `requireAuth`, refuses non-admins with **403**. **Put `requireAuth` on every route that belongs to a signed-in person** |
+
+### 6.4 `src/services/` — the rules
+
+| File | What it does |
+|---|---|
+| `account-service.js` | **Sign-up** (unique email and phone, Firebase account + `users/{uid}` profile, sends the code), **verify** the email, **resend** the code, **sign-in** (password check, refuses unverified or deactivated accounts, returns a Firebase custom token) |
+| `otp-service.js` | Random 6-digit codes, stored **hashed** in `otpCodes/{uid}`, 10-minute expiry, 5 tries, resend delay, deleted after use |
+| `password-service.js` | Checks an email + password with Firebase's REST API (the admin SDK can't check passwords) |
+| `profile-service.js` | Read and update **your own** profile (name, phone, area — never email or role), and **change password** (checks the current one, then ends all sessions) |
+| `role-service.js` | Sets the `admin` / `user` role (Firebase custom claim + `users/{uid}.role`) and writes an `auditLogs` entry |
+| `email-service.js` | Sends emails through Brevo |
+
+### 6.5 `src/emails/`, `scripts/`, `test/`
+
+| File | What it does |
+|---|---|
+| `emails/otp-email.js` | Subject, HTML and plain text of the code email (Stitch design). No code in the subject (lock-screen privacy); user names are escaped |
+| `scripts/set-role.js` | `npm run set-role -- someone@example.com admin` (or `user`) |
+| `scripts/check-firebase.js` | `npm run check-firebase`: can the backend reach Firestore and Authentication? |
+| `scripts/send-test-email.js` | `npm run test-email -- you@example.com "Your Name"`: preview the code email |
+| `test/fakes.js` | In-memory **fake Firebase** (Auth + Firestore) for tests. Fake sign-in token for a user: `token-for-<uid>` |
+| `test/auth.test.js` | Sign-up, OTP verification, resend, HTTP errors |
+| `test/sign-in.test.js` | Sign-in rules and roles |
+| `test/profile.test.js` | Protected routes (401), profile read/update, change password |
+| `test/otp-email.test.js` | Email content: no code in the subject, names escaped |
+
+### 6.6 Backend commands (run inside `backend/`)
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Starts the API and restarts it when you save a file |
+| `npm start` | Starts the API (no restart) |
+| `npm test` | Runs all automated tests (no real Firebase, no real emails) |
+| `npm run check-firebase` | Tests the real Firebase connection |
+| `npm run set-role -- email role` | Gives `admin` or `user` role |
+| `npm run test-email -- address "Name"` | Sends a preview code email |
+
+---
+
+## 7. Firestore collections
+
+| Collection | Holds | Who reads it (from `firestore.rules`) | Who writes it |
+|---|---|---|---|
+| `users/{uid}` | Profile: `fullName`, `email`, `phone` (+237...), `city`, `neighbourhood`, `role`, `status`, `emailVerified`, `createdAt` | The person themselves; admins | Backend only |
+| `otpCodes/{uid}` | Hashed code, expiry, attempts | Nobody from the app | Backend only |
+| `auditLogs/{id}` | Admin actions (`role.changed`...) | Admins | Backend only |
+| `_healthchecks/backend` | Written by `npm run check-firebase` | — | Backend only |
+
+Every other collection is **closed** until its rules are added to `firestore.rules`.
+
+---
+
+## 8. Where to create each type of file
+
+| You are making... | Put it in | Rules |
+|---|---|---|
+| A **screen** | `src/app/<group>/name.tsx` | Pick the group by **who** may open it (section 5.1). Check the address is not already used. A new tab also needs a `<Tabs.Screen>` line in that group's `(tabs)/_layout.tsx` |
+| A **reusable piece of UI** | `src/components/` (`ui/` if generic) | `kebab-case.tsx`. Use `Brand`, `Type`, `Spacing`, `Radius` from `theme.ts` |
+| A **call to the backend** | `src/services/<feature>-service.ts` | Use `getJson` / `postJson` / `patchJson` from `api-client.ts`, with `{ auth: true }` when signed-in |
+| **App-wide shared state** | `src/providers/` | `<name>-provider.tsx` exporting a provider and a `use...()` hook |
+| A **hook** | `src/hooks/use-<name>.ts` | |
+| A **pure helper** (formatting, checking) | `src/utils/` | No screen code inside |
+| **Fixed values** (lists, texts, tokens) | `src/constants/` | |
+| An **image** | `assets/images/` | Import with `require('@/assets/images/...')` |
+| A **backend URL** | `backend/src/routes/<feature>-routes.js` | Only HTTP ↔ service. Add it in `app.js` |
+| A **backend rule** | `backend/src/services/<feature>-service.js` | Receives `auth`, `db`... as arguments (so tests can use fakes) |
+| **Backend input checks** | `backend/src/validation.js` | Throw `HttpError(400, 'VALIDATION', ..., { fields })` |
+| A **backend test** | `backend/test/<feature>.test.js` | Use `test/fakes.js` |
+| A **backend secret/setting** | `backend/.env` + documented in `backend/.env.example` | Read it in `config.js` |
+| **Database permissions** | `firestore.rules` | One person publishes |
+
+Never edit or commit: `node_modules/`, `.expo/`, `ios/`, `android/`, `.env`, `.env.local`, key files.
+
+---
+
+## 9. Recipe: adding a feature (example: posts)
+
+**Backend**
+
+1. `backend/src/validation.js` → `validateNewPost(body)` (title, text, category...).
+2. `backend/src/services/posts-service.js` → `createPostsService({ db })` with `create(uid, body)`, `listNearby(...)`. The author is **always** the `uid` given by the route.
+3. `backend/src/routes/posts-routes.js`:
+   ```js
+   export function createPostsRouter({ requireAuth, posts }) {
+     const router = Router();
+     router.use(requireAuth);                     // only signed-in people
+     router.post('/', async (req, res) => {
+       res.status(201).json(await posts.create(req.user.uid, req.body ?? {}));
+     });
+     return router;
+   }
    ```
-   This guarantees SDK-compatible versions.
-4. **Quality Checks Before Pushing:** Run both lint and TypeScript checks inside `GenderViolenceApp/`:
-   ```bash
-   npx expo lint
-   npx tsc --noEmit
-   ```
+4. `backend/src/app.js` → `app.use('/posts', createPostsRouter({ requireAuth, posts }))`; create the service in `server.js`.
+5. `backend/test/posts.test.js` → test it with the fakes. `npm test` must pass.
+
+**Database**
+
+6. Add `match /posts/{postId} { ... }` to `firestore.rules` (or keep it closed if only the backend reads posts).
+
+**App**
+
+7. `src/services/posts-service.ts` → `createPost(input) { return postJson('/posts', input, { auth: true }); }`
+8. `src/app/(user)/new-post.tsx` → the screen (opens on top of the tabs).
+9. Replace the temporary Home tab `src/app/(user)/(tabs)/index.tsx` with the feed, and fill the `TODO(posts teammate)` parts of `profile.tsx`.
+10. `npx expo start` (refreshes typed routes), then `npx tsc --noEmit`.
 
 ---
 
-## 5. Git Workflow
+## 10. Security rules everyone follows
 
-The repository uses a **two-master-branch** workflow (`dev` and `master`) plus individual developer branches.
+1. **Secrets stay on the backend**, in `backend/.env` and key files outside the repo. Never in the app, never in Git, never on WhatsApp.
+2. **Every route for signed-in people uses `requireAuth`**; admin routes add `requireAdmin`.
+3. **Identity comes from `req.user.uid`**, never from the request body.
+4. **The backend validates everything again**, even if the app already did.
+5. **Errors shown to users are calm and general**, e.g. "The details you entered are not correct" (never "this email doesn't exist").
+6. **Only area names are stored**, never GPS positions.
+7. **Admin actions write an `auditLogs` entry.**
+8. Before every commit, check `git status`: no `.env`, `.env.local` or key file.
+
+---
+
+## 11. Coding conventions and checks
+
+1. **File names:** `kebab-case` (`edit-profile.tsx`, `use-countdown.ts`).
+2. **Imports:** use `@/...` aliases.
+3. **Styles:** `StyleSheet.create` at the bottom of the file, with tokens from `theme.ts`.
+4. **Packages:** always `npx expo install <package>` for the app.
+5. **Before pushing:**
+   ```bash
+   npx tsc --noEmit          # app types (run npx expo start once first after adding screens)
+   cd backend && npm test    # backend tests
+   ```
+6. **Placeholders:** files marked `TEMPORARY` or `TODO(...)` are waiting for a teammate; replace them rather than adding next to them.
+
+---
+
+## 12. Git workflow
+
+The repository uses two main branches (`dev` and `master`) plus one branch per developer or feature.
 
 ```mermaid
 flowchart LR
-    D["dev (Development & Integration)"] -->|"1. Branch off dev"| F1["developer / feature branch"]
-    F1 -->|"2. Push & Merge PR"| D
-    D -->|"3. Tested & Operational"| M["master (Deployment / Production)"]
+    D["dev (development & integration)"] -->|"1. branch off dev"| F["your branch"]
+    F -->|"2. pull request + review"| D
+    D -->|"3. tested & working"| M["master (releases)"]
 ```
 
-### Main Branches
-
 | Branch | Purpose | Rules |
-| --- | --- | --- |
-| **`master`** | **Deployment / Production** | Contains only stable, tested, operational releases. Never commit or push directly to `master`. Updated only by merging `dev` once `dev` is verified operational. |
-| **`dev`** | **Development / Integration** | Shared integration branch where all developers merge their completed work. Always branch new work off `dev`. |
+|---|---|---|
+| `master` | Tested releases | Never commit directly. Updated only from `dev` by pull request |
+| `dev` | Everyone's finished work | Never commit directly. Updated by pull requests from your branch |
+| your branch | Your work in progress | Created from `dev`; keep it up to date with `dev` |
 
-### Developer Workflow (Step by Step)
+**Step by step**
 
-1. **Update `dev` before starting new work:**
+1. **Start from the latest `dev`:**
    ```bash
    git checkout dev
    git pull origin dev
+   git checkout -b your-branch-name
+   git push -u origin your-branch-name
    ```
-
-2. **Create your own branch from `dev`:**
-   Use a clear name (e.g., `<your-name>/<feature>` or `feature/<short-name>` / `fix/<short-name>`):
+2. **Every day, bring in your teammates' merged work:**
    ```bash
-   git checkout -b feature/sos-button
+   git checkout dev && git pull origin dev
+   git checkout your-branch-name && git merge dev
    ```
+3. **Commit small, clear changes:** `feat(posts): add new post screen`, `fix(auth): ...`, `chore: ...`.
+4. **Push** (`git push`), then open a **pull request into `dev`** on GitHub (check that the base is `dev`, not `master`). One teammate reviews it; merge with **Create a merge commit**.
+5. **Release:** when `dev` is tested, open a pull request **`dev` → `master`**.
 
-3. **Develop and verify locally:**
-   - Place files in the appropriate directories (see Section 3).
-   - Commit small, clear changes.
-   - Run checks inside `GenderViolenceApp/`:
-     ```bash
-     npx expo lint
-     npx tsc --noEmit
-     ```
+**Conflicts:** when Git shows `<<<<<<<` / `=======` / `>>>>>>>` in a file, two people changed the same lines. Choose or combine in VS Code (Accept Current / Incoming / Both), save, then `git add <file>` and `git commit`. Ask the other person if unsure.
 
-4. **Push your branch to the remote repository:**
-   ```bash
-   git push -u origin feature/sos-button
-   ```
-
-5. **Merge into `dev`:**
-   - Open a Pull Request (or merge) from your branch into `dev` after everyone/each developer pushes their work.
-   - Resolve any merge conflicts against `dev` and verify the combined app builds and runs properly on `dev`.
-
-6. **Promote `dev` to `master` (Deployment):**
-   - Once `dev` is tested and confirmed operational, merge `dev` into `master`:
-     ```bash
-     git checkout master
-     git pull origin master
-     git merge dev
-     git push origin master
-     ```
+**Files to announce in the team group before changing** (used by everyone): `src/app/_layout.tsx`, `src/constants/theme.ts`, `package.json`, `app.json`, `firestore.rules`.

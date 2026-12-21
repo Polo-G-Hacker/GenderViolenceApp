@@ -110,3 +110,22 @@ export function validateProfileUpdate(body) {
   }
   return changes;
 }
+
+/** Change password: the current one (checked with Firebase) and a new one following the sign-up rule. */
+export function validatePasswordChange(body) {
+  const fields = {};
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+  if (!currentPassword) fields.currentPassword = 'Enter your current password.';
+  if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+    fields.newPassword = 'Use at least 8 characters, with letters and numbers.';
+  } else if (newPassword === currentPassword) {
+    fields.newPassword = 'Choose a password different from your current one.';
+  }
+
+  if (Object.keys(fields).length > 0) {
+    throw new HttpError(400, 'VALIDATION', 'Some fields need your attention.', { fields });
+  }
+  return { currentPassword, newPassword };
+}

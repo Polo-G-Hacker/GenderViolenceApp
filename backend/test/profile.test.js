@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
 import { createApp } from '../src/app.js';
+import { HttpError } from '../src/errors.js';
 import { createRequireAuth } from '../src/middleware/require-auth.js';
 import { createAccountService } from '../src/services/account-service.js';
 import { createOtpService } from '../src/services/otp-service.js';
@@ -16,22 +17,31 @@ const person = (name, email, phone) => ({
   fullName: name, email, phone, city: 'Douala', neighbourhood: 'Akwa', password: 'safe2026', acceptedTerms: true,
 });
 
-let server, base, aminaToken;
+let server, base, aminaToken, fakeAuth;
 
 before(async () => {
   const auth = createFakeAuth();
+  fakeAuth = auth;
   const db = createFakeDb();
   const otp = createOtpService({
     db, secret: 's', minutesValid: 10, resendAfterSeconds: 45, maxAttempts: 5, sendOtpEmail: async () => {},
   });
-  const accounts = createAccountService({ auth, db, otp, verifyPassword: async () => ({}) });
+  // Fake password check against the password the fake auth stored.
+  const verifyPassword = async (email, password) => {
+    const user = [...auth.users.values()].find((u) => u.email === email);
+    if (!user || user.password !== password) {
+      throw new HttpError(401, 'INVALID_CREDENTIALS', 'The details you entered are not correct.');
+    }
+    return { uid: user.uid };
+  };
+  const accounts = createAccountService({ auth, db, otp, verifyPassword });
   await accounts.signUp(person('Amina Ndi', 'amina@mail.cm', '670000000'));
   await accounts.signUp(person('Kana Erika', 'kana@mail.cm', '699000000'));
   aminaToken = 'token-for-uid1';
 
   const app = createApp({
     accounts,
-    profiles: createProfileService({ auth, db }),
+    profiles: createProfileService({ auth, db, verifyPassword }),
     requireAuth: createRequireAuth(auth),
   });
   server = app.listen(0);
@@ -86,5 +96,30 @@ describe('profile', () => {
     assert.equal(sneaky.status, 400, 'role and email are not accepted fields');
     const profile = await (await call('GET', '/me', { token: aminaToken })).json();
     assert.equal(profile.role, 'user');
+  });
+});
+
+describe('change password', () => {
+  it('refuses a wrong current password, or a weak new one', async () => {
+    const wrong = await call('POST', '/me/password', {
+      token: aminaToken, body: { currentPassword: 'nope1234', newPassword: 'better2027' },
+    });
+    assert.equal(wrong.status, 400);
+    assert.equal((await wrong.json()).error.fields.currentPassword, 'Your current password is not correct.');
+
+    const weak = await call('POST', '/me/password', {
+      token: aminaToken, body: { currentPassword: 'safe2026', newPassword: 'short' },
+    });
+    assert.equal(weak.status, 400);
+  });
+
+  it('sets the new password and ends all sessions', async () => {
+    const ok = await call('POST', '/me/password', {
+      token: aminaToken, body: { currentPassword: 'safe2026', newPassword: 'better2027' },
+    });
+    assert.equal(ok.status, 200);
+    const user = fakeAuth.users.get('uid1');
+    assert.equal(user.password, 'better2027');
+    assert.ok(user.sessionsRevokedAt, 'sessions must be revoked');
   });
 });
