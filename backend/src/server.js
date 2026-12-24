@@ -8,19 +8,25 @@ import { config } from './config.js';
 import { auth, db } from './firebase.js';
 import { createRequireAuth } from './middleware/require-auth.js';
 import { createAccountService } from './services/account-service.js';
-import { sendOtpEmail } from './services/email-service.js';
+import { createAuditService } from './services/audit-service.js';
+import { createBlockService } from './services/block-service.js';
+import { createDeviceService } from './services/device-service.js';
+import { sendOtpEmail, sendSignInAlertEmail } from './services/email-service.js';
 import { createOtpService } from './services/otp-service.js';
 import { createPasswordVerifier } from './services/password-service.js';
 import { createProfileService } from './services/profile-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
-const accounts = createAccountService({ auth, db, otp, verifyPassword });
+const devices = createDeviceService({ db, sendSignInAlert: sendSignInAlertEmail });
+const accounts = createAccountService({ auth, db, otp, verifyPassword, devices });
 
-const profiles = createProfileService({ auth, db, verifyPassword });
+const blocks = createBlockService({ db });
+const profiles = createProfileService({ auth, db, verifyPassword, blocks, devices });
+const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
 
-createApp({ accounts, profiles, requireAuth }).listen(config.port, '0.0.0.0', () => {
+createApp({ accounts, profiles, requireAuth, blocks, audit }).listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);
   for (const { name, address } of localAddresses()) {
     console.log(`  http://${address}:${config.port}   [${name}]`);

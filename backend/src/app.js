@@ -5,6 +5,7 @@
 import express from 'express';
 
 import { HttpError } from './errors.js';
+import { createAdminRouter } from './routes/admin-routes.js';
 import { createAuthRouter } from './routes/auth-routes.js';
 import { createMeRouter } from './routes/me-routes.js';
 
@@ -12,15 +13,18 @@ import { createMeRouter } from './routes/me-routes.js';
  * @param deps.accounts     sign-up, OTP, sign-in (services/account-service.js)
  * @param deps.profiles     the signed-in user's profile (services/profile-service.js)
  * @param deps.requireAuth  middleware that checks the sign-in (middleware/require-auth.js)
+ * @param deps.blocks       blocked users (services/block-service.js)
+ * @param deps.audit        the admin audit log (services/audit-service.js)
  */
-export function createApp({ accounts, profiles, requireAuth }) {
+export function createApp({ accounts, profiles, requireAuth, blocks, audit }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
 
   app.get('/health', (req, res) => res.json({ ok: true }));
   app.use('/auth', createAuthRouter(accounts));
-  if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles }));
+  if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
+  if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));
 
   app.use((req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'This route does not exist.' } });

@@ -6,6 +6,7 @@ import { signInWithCustomToken, signOut as firebaseSignOut } from 'firebase/auth
 
 import { auth } from '@/lib/firebase';
 import { postJson } from '@/services/api-client';
+import { getThisDevice } from '@/services/device-service';
 
 export type SignUpInput = {
   fullName: string;
@@ -37,13 +38,35 @@ export function resendOtp(email: string): Promise<OtpSent> {
   return postJson<OtpSent>('/auth/resend-otp', { email });
 }
 
+/** Admins: the password was right, now the code sent by email is needed. */
+export type TwoFactorStep = { email: string; challenge: string; resendAfterSeconds: number };
+
+type SignInAnswer = { token: string } | ({ twoFactorRequired: true } & TwoFactorStep);
+
 /**
- * The backend checks the email/phone + password (and that the email is verified),
- * then gives a one-time token; Firebase turns it into a session saved on the phone.
+ * The backend checks the email/phone + password (and that the email is verified).
+ *  - Users: it gives a one-time token; Firebase turns it into a session saved on the phone. Returns null.
+ *  - Admins: it emails a sign-in code instead. Returns what the code screen needs.
  */
-export async function signIn(identifier: string, password: string): Promise<void> {
-  const { token } = await postJson<{ token: string }>('/auth/sign-in', { identifier, password });
+export async function signIn(identifier: string, password: string): Promise<TwoFactorStep | null> {
+  const device = await getThisDevice();
+  const answer = await postJson<SignInAnswer>('/auth/sign-in', { identifier, password, device });
+  if ('token' in answer) {
+    await signInWithCustomToken(auth, answer.token);
+    return null;
+  }
+  return { email: answer.email, challenge: answer.challenge, resendAfterSeconds: answer.resendAfterSeconds };
+}
+
+/** Admin sign-in, step 2: the code from the email. */
+export async function verifySignIn(email: string, code: string, challenge: string): Promise<void> {
+  const device = await getThisDevice();
+  const { token } = await postJson<{ token: string }>('/auth/verify-sign-in', { email, code, challenge, device });
   await signInWithCustomToken(auth, token);
+}
+
+export function resendSignInCode(email: string, challenge: string): Promise<OtpSent> {
+  return postJson<OtpSent>('/auth/resend-sign-in-code', { email, challenge });
 }
 
 export function signOut(): Promise<void> {

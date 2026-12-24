@@ -117,7 +117,7 @@ export default function ProfileTab() {
 
         <MenuList
           items={[
-            { icon: 'shield-outline', label: 'Privacy and anonymity', highlight: true, onPress: () => router.push('/privacy-settings') },
+            { icon: 'shield-outline', label: 'Privacy and security', highlight: true, onPress: () => router.push('/privacy-settings') },
             { icon: 'notifications-outline', label: 'Notifications', onPress: () => router.push('/notifications') },
             { icon: 'ban-outline', label: 'Blocked users', onPress: () => router.push('/blocked-users') },
             { icon: 'help-circle-outline', label: 'Help and support', onPress: () => router.push('/help') },

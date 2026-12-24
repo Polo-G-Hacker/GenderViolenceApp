@@ -11,12 +11,25 @@ import { OtpInput } from '@/components/ui/otp-input';
 import { Brand, Spacing, Type } from '@/constants/theme';
 import { formatSeconds, useCountdown } from '@/hooks/use-countdown';
 import { ApiError } from '@/services/api-client';
-import { resendOtp, verifyOtp } from '@/services/auth-service';
+import { resendOtp, resendSignInCode, verifyOtp, verifySignIn } from '@/services/auth-service';
 
+/**
+ * Two uses:
+ *  - after sign-up: verify the email (purpose missing or "verify")
+ *  - admin sign-in: two-factor code (purpose "sign-in", with the challenge from the sign-in step)
+ */
 export default function VerifyOtpScreen() {
-  const params = useLocalSearchParams<{ email?: string; emailSent?: string; resendAfter?: string }>();
+  const params = useLocalSearchParams<{
+    email?: string;
+    emailSent?: string;
+    resendAfter?: string;
+    purpose?: string;
+    challenge?: string;
+  }>();
   const email = params.email ?? '';
   const emailWasSent = params.emailSent !== 'false';
+  const isSignIn = params.purpose === 'sign-in';
+  const challenge = params.challenge ?? '';
 
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
@@ -35,11 +48,17 @@ export default function VerifyOtpScreen() {
     setVerifying(true);
     setError(undefined);
     try {
+      if (isSignIn) {
+        await verifySignIn(email, value, challenge);
+        return; // the root layout sees the new session and opens the admin dashboard
+      }
       await verifyOtp(email, value);
       router.replace({ pathname: '/sign-in', params: { email, verified: '1' } });
     } catch (caught) {
       setCode('');
-      if (caught instanceof ApiError && caught.code === 'OTP_INVALID') {
+      if (caught instanceof ApiError && caught.code === 'SIGN_IN_EXPIRED') {
+        router.replace({ pathname: '/sign-in', params: { email } });
+      } else if (caught instanceof ApiError && caught.code === 'OTP_INVALID') {
         const left = Number(caught.data.attemptsLeft ?? 0);
         setError(
           left > 0
@@ -58,7 +77,7 @@ export default function VerifyOtpScreen() {
     setResending(true);
     setError(undefined);
     try {
-      const result = await resendOtp(email);
+      const result = isSignIn ? await resendSignInCode(email, challenge) : await resendOtp(email);
       countdown.restart(result.resendAfterSeconds);
       setCode('');
       setInfo('A new code is on its way. Check your inbox and spam folder.');
@@ -67,6 +86,9 @@ export default function VerifyOtpScreen() {
         countdown.restart(Number(caught.data.retryAfterSeconds ?? 100));
       } else if (caught instanceof ApiError && caught.code === 'ALREADY_VERIFIED') {
         router.replace({ pathname: '/sign-in', params: { email, verified: '1' } });
+        return;
+      } else if (caught instanceof ApiError && caught.code === 'SIGN_IN_EXPIRED') {
+        router.replace({ pathname: '/sign-in', params: { email } });
         return;
       } else {
         setError(caught instanceof ApiError ? caught.message : 'Something went wrong. Please try again.');
@@ -92,9 +114,10 @@ export default function VerifyOtpScreen() {
             </View>
 
             <View style={styles.heading}>
-              <Text style={styles.title}>Check your email</Text>
+              <Text style={styles.title}>{isSignIn ? "Confirm it's you" : 'Check your email'}</Text>
               <Text style={styles.subtitle}>
-                Enter the 6-digit code sent to <Text style={styles.email}>{email}</Text>
+                {isSignIn ? 'For your security, enter the sign-in code sent to ' : 'Enter the 6-digit code sent to '}
+                <Text style={styles.email}>{email}</Text>
               </Text>
             </View>
 
@@ -122,10 +145,19 @@ export default function VerifyOtpScreen() {
               )}
             </View>
 
-            <Button title="Verify" onPress={() => handleVerify()} loading={verifying} style={styles.verify} />
+            <Button
+              title={isSignIn ? 'Sign in' : 'Verify'}
+              onPress={() => handleVerify()}
+              loading={verifying}
+              style={styles.verify}
+            />
           </View>
 
-          <Text style={styles.footer}>Your email is only used for account security and never shared publicly.</Text>
+          <Text style={styles.footer}>
+            {isSignIn
+              ? 'Administrator accounts always confirm sign-in with an email code (two-factor authentication).'
+              : 'Your email is only used for account security and never shared publicly.'}
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

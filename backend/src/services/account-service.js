@@ -4,14 +4,16 @@
  */
 import { HttpError } from '../errors.js';
 import { validateOtpRequest, validateSignIn, validateSignUp } from '../validation.js';
+import { cleanDevice } from './device-service.js';
 
 const WRONG_DETAILS = 'The details you entered are not correct.';
 
 /**
  * @param deps.verifyPassword (email, password) => Promise<{ uid }>; throws HttpError if wrong.
  *        Real version: services/password-service.js. Tests pass a fake.
+ * @param deps.devices remembers the phones used to sign in (services/device-service.js). Optional.
  */
-export function createAccountService({ auth, db, otp, verifyPassword, now = () => new Date() }) {
+export function createAccountService({ auth, db, otp, verifyPassword, devices, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function signUp(body) {
@@ -93,8 +95,10 @@ export function createAccountService({ auth, db, otp, verifyPassword, now = () =
   }
 
   /**
-   * Checks the identifier (email or phone) and password, then returns a Firebase
-   * custom token. The app signs in to Firebase with it; the ID token then carries the role.
+   * Checks the identifier (email or phone) and password.
+   *  - Users: returns a Firebase custom token. The app signs in to Firebase with it.
+   *  - Admins (two-factor): emails a sign-in code and returns { twoFactorRequired, email, challenge };
+   *    the app then calls verifySignIn with the code to get the token.
    */
   async function signIn(body) {
     const { email, phone, password } = validateSignIn(body);
@@ -117,8 +121,44 @@ export function createAccountService({ auth, db, otp, verifyPassword, now = () =
       throw new HttpError(403, 'EMAIL_NOT_VERIFIED', 'Please verify your email first.', { email: user.email });
     }
 
-    const token = await auth.createCustomToken(uid);
-    return { token };
+    if (user.customClaims?.role === 'admin') {
+      const { challenge, resendAfterSeconds } = await otp.startSignIn({ uid, email: user.email, name: user.displayName });
+      return { twoFactorRequired: true, email: user.email, challenge, resendAfterSeconds };
+    }
+    return finishSignIn(user, body.device);
+  }
+
+  /** Admin two-factor, step 2: the code from the email + the challenge from step 1. */
+  async function verifySignIn(body) {
+    const { email, code } = validateOtpRequest(body, { needsCode: true });
+    const user = await findUser(email);
+    await otp.verify({ uid: user.uid, code, purpose: 'sign-in', challenge: body.challenge });
+
+    const profile = await users.doc(user.uid).get();
+    if (user.disabled || profile.data()?.status === 'deactivated') {
+      throw new HttpError(403, 'ACCOUNT_DISABLED', 'This account has been deactivated. Contact SafeVoice support.');
+    }
+    return finishSignIn(user, body.device);
+  }
+
+  /** "Resend" on the sign-in code screen. Needs the challenge, so the password was given first. */
+  async function resendSignInCode(body) {
+    const { email } = validateOtpRequest(body, { needsCode: false });
+    const user = await findUser(email);
+    await otp.checkChallenge({ uid: user.uid, challenge: body.challenge });
+    const { resendAfterSeconds } = await otp.issue({
+      uid: user.uid,
+      email: user.email,
+      name: user.displayName,
+      purpose: 'sign-in',
+      challenge: body.challenge,
+    });
+    return { email: user.email, emailSent: true, resendAfterSeconds };
+  }
+
+  async function finishSignIn(user, device) {
+    await devices?.recordSignIn({ uid: user.uid, email: user.email, name: user.displayName, device: cleanDevice(device) });
+    return { token: await auth.createCustomToken(user.uid) };
   }
 
   async function findUser(email) {
@@ -132,5 +172,5 @@ export function createAccountService({ auth, db, otp, verifyPassword, now = () =
     }
   }
 
-  return { signUp, verifyEmail, resendCode, signIn };
+  return { signUp, verifyEmail, resendCode, signIn, verifySignIn, resendSignInCode };
 }

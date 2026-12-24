@@ -31,8 +31,21 @@ export default function SignInScreen() {
 
     setLoading(true);
     try {
-      await signIn(identifier, password);
-      // Nothing else to do: the root layout sees the new session and opens the right dashboard.
+      const twoFactor = await signIn(identifier, password);
+      if (twoFactor) {
+        // Admin: confirm with the code sent by email (two-factor authentication).
+        router.push({
+          pathname: '/verify-otp',
+          params: {
+            purpose: 'sign-in',
+            email: twoFactor.email,
+            challenge: twoFactor.challenge,
+            resendAfter: String(twoFactor.resendAfterSeconds),
+          },
+        });
+        return;
+      }
+      // User: nothing else to do. The root layout sees the new session and opens the right dashboard.
     } catch (error) {
       if (error instanceof ApiError && error.code === 'EMAIL_NOT_VERIFIED') {
         await goVerify(String(error.data.email ?? identifier));

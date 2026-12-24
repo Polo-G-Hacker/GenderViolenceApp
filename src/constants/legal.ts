@@ -174,7 +174,8 @@ export const PRIVACY: LegalDocument = {
       heading: '9. Your rights',
       paragraphs: [
         'Under Law No. 2024/017, you can ask to see the data we hold about you, correct it, delete it, or object to how we use it.',
-        `To use these rights, or to delete your account, write to ${CONTACT_EMAIL} from the email address of your account. We will answer as soon as possible.`,
+        'You can download your data or delete your account yourself, in Profile > Privacy and security. Deleting your account removes your profile and sign-in for good.',
+        `For anything else, write to ${CONTACT_EMAIL} from the email address of your account. We will answer as soon as possible.`,
       ],
     },
     {

@@ -25,6 +25,7 @@ export function createRoleService({ auth, db, now = () => new Date() }) {
       previousRole,
       newRole: role,
       changedBy,
+      summary: `Changed the role of ${user.email} to ${role}`,
       at: now(),
     });
     return { uid: user.uid, email: user.email, previousRole, role };

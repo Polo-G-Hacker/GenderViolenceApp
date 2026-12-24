@@ -6,7 +6,7 @@
  * The design follows the Stitch mock-up "SafeVoice verification code".
  */
 
-const COLORS = {
+export const COLORS = {
   primary: '#C62828',
   tint: '#FDECEC',
   tintBorder: '#F6D3D3',
@@ -17,7 +17,7 @@ const COLORS = {
   page: '#F5F3F2',
 };
 
-const FONT = "'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+export const FONT = "'Plus Jakarta Sans', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 /** Escapes text typed by users (like their name) so it can't inject HTML into the email. */
 export function escapeHtml(value) {
@@ -30,7 +30,7 @@ export function escapeHtml(value) {
 }
 
 /** "Amina Ndi" -> "Amina". Falls back to "there" when no name is known. */
-function firstName(name) {
+export function firstName(name) {
   const first = String(name ?? '').trim().split(/\s+/)[0];
   return first || 'there';
 }
@@ -40,19 +40,36 @@ function spacedCode(code) {
   return `${code.slice(0, 3)} ${code.slice(3)}`;
 }
 
+/** What changes between the sign-up code and the admin sign-in code. */
+const WORDING = {
+  verify: {
+    subject: 'Your SafeVoice verification code',
+    intro: 'Use the code below to verify your email address and finish creating your SafeVoice account.',
+    notYou: "Didn't try to sign up? You can safely ignore this email. Your email address will not be used.",
+  },
+  'sign-in': {
+    subject: 'Your SafeVoice sign-in code',
+    intro: 'Use the code below to finish signing in to your SafeVoice administrator account.',
+    notYou:
+      "Didn't try to sign in? Someone may know your password. Change it now in SafeVoice (Profile > Change password).",
+  },
+};
+
 /**
- * @param {{ name?: string, code: string, minutesValid: number, supportEmail: string, logoUrl?: string }} params
+ * @param {{ name?: string, code: string, minutesValid: number, supportEmail: string, logoUrl?: string,
+ *           purpose?: 'verify' | 'sign-in' }} params
  * @returns {{ subject: string, html: string, text: string }}
  */
-export function buildOtpEmail({ name, code, minutesValid, supportEmail, logoUrl }) {
+export function buildOtpEmail({ name, code, minutesValid, supportEmail, logoUrl, purpose = 'verify' }) {
+  const words = WORDING[purpose] ?? WORDING.verify;
   // No code in the subject: subjects show on lock screens, where someone else may read them.
-  const subject = 'Your SafeVoice verification code';
+  const subject = words.subject;
   const hello = firstName(name);
 
   const text = [
     `Hello ${hello},`,
     '',
-    'Use the code below to verify your email address and finish creating your SafeVoice account.',
+    words.intro,
     '',
     `    ${spacedCode(code)}`,
     '',
@@ -60,7 +77,7 @@ export function buildOtpEmail({ name, code, minutesValid, supportEmail, logoUrl 
     '',
     'Never share this code with anyone. SafeVoice staff will never ask you for it.',
     '',
-    "Didn't try to sign up? You can safely ignore this email. Your email address will not be used.",
+    words.notYou,
     '',
     '--',
     'SafeVoice · Gender Violence and Kidnapping Alert App',
@@ -93,7 +110,7 @@ export function buildOtpEmail({ name, code, minutesValid, supportEmail, logoUrl 
 
     <tr><td style="padding:28px 28px 8px;font-family:${FONT};color:${COLORS.text};">
       <p style="margin:0 0 8px;font-size:16px;font-weight:700;">Hello ${escapeHtml(hello)},</p>
-      <p style="margin:0;font-size:15px;line-height:22px;color:${COLORS.muted};">Use the code below to verify your email address and finish creating your SafeVoice account.</p>
+      <p style="margin:0;font-size:15px;line-height:22px;color:${COLORS.muted};">${escapeHtml(words.intro)}</p>
     </td></tr>
 
     <tr><td style="padding:20px 28px 8px;">
@@ -110,7 +127,7 @@ export function buildOtpEmail({ name, code, minutesValid, supportEmail, logoUrl 
       </table>
     </td></tr>
 
-    <tr><td style="padding:0 28px 24px;font-family:${FONT};font-size:13px;line-height:19px;color:${COLORS.muted};">Didn't try to sign up? You can safely ignore this email. Your email address will not be used.</td></tr>
+    <tr><td style="padding:0 28px 24px;font-family:${FONT};font-size:13px;line-height:19px;color:${COLORS.muted};">${escapeHtml(words.notYou)}</td></tr>
 
     <tr><td style="padding:0 28px;"><div style="border-top:1px solid ${COLORS.border};font-size:0;line-height:0;">&nbsp;</div></td></tr>
 

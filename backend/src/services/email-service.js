@@ -1,26 +1,37 @@
 /**
  * Sends emails through Brevo's transactional email API.
  * Docs: https://developers.brevo.com/reference/send-transac-email
- * What the email looks like lives in src/emails/, not here.
+ * What the emails look like lives in src/emails/, not here.
  */
 import { config } from '../config.js';
 import { buildOtpEmail } from '../emails/otp-email.js';
+import { buildSignInAlertEmail } from '../emails/sign-in-alert-email.js';
 
 const BREVO_SEND_URL = 'https://api.brevo.com/v3/smtp/email';
 
 /**
- * Sends the 6-digit verification code.
- * @param {{ to: string, name?: string, code: string, minutesValid: number }} params
+ * Sends a 6-digit code: to verify the email at sign-up, or to confirm an admin sign-in.
+ * @param {{ to: string, name?: string, code: string, minutesValid: number, purpose?: 'verify' | 'sign-in' }} params
  */
-export async function sendOtpEmail({ to, name, code, minutesValid }) {
-  const email = buildOtpEmail({
-    name,
-    code,
-    minutesValid,
-    supportEmail: config.email.supportEmail,
-    logoUrl: config.email.logoUrl,
-  });
+export function sendOtpEmail({ to, name, code, minutesValid, purpose }) {
+  const email = buildOtpEmail({ name, code, minutesValid, purpose, ...common() });
+  return send({ to, name, email, tag: purpose === 'sign-in' ? 'sign-in-code' : 'otp' });
+}
 
+/**
+ * Tells someone their account was signed in on a new device.
+ * @param {{ to: string, name?: string, deviceName: string, at: Date }} params
+ */
+export function sendSignInAlertEmail({ to, name, deviceName, at }) {
+  const email = buildSignInAlertEmail({ name, deviceName, at, ...common() });
+  return send({ to, name, email, tag: 'sign-in-alert' });
+}
+
+function common() {
+  return { supportEmail: config.email.supportEmail, logoUrl: config.email.logoUrl };
+}
+
+async function send({ to, name, email, tag }) {
   const response = await fetch(BREVO_SEND_URL, {
     method: 'POST',
     headers: {
@@ -35,7 +46,7 @@ export async function sendOtpEmail({ to, name, code, minutesValid }) {
       subject: email.subject,
       htmlContent: email.html,
       textContent: email.text,
-      tags: ['otp'],
+      tags: [tag],
     }),
   });
 
