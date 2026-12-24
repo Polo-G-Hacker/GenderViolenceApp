@@ -13,9 +13,9 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  *        Needed for changePassword and deleteAccount.
  * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
  * @param deps.devices the device service (services/device-service.js): sign-in history.
- * @param deps.posts the posts service (services/posts-service.js). Needed for exportData and deleteAccount.
+ * @param deps.posts, deps.comments the posts and comments services. Needed for exportData and deleteAccount.
  */
-export function createProfileService({ auth, db, verifyPassword, blocks, devices, posts, now = () => new Date() }) {
+export function createProfileService({ auth, db, verifyPassword, blocks, devices, posts, comments, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function getProfile(uid) {
@@ -61,12 +61,13 @@ export function createProfileService({ auth, db, verifyPassword, blocks, devices
       blockedUsers: blocks ? await blocks.list(uid) : [],
       signInDevices: await listDevices(uid),
       posts: posts ? await posts.listMine(uid) : [],
-      // TODO(comments and chat): add the user's comments and messages here.
+      comments: comments ? await comments.exportFor(uid) : [],
+      // TODO(chat): add the user's messages here.
     };
   }
 
   /**
-   * Deletes the account after checking the password: posts, verification codes, blocks,
+   * Deletes the account after checking the password: posts, comments, verification codes, blocks,
    * the profile and the sign-in account. Only an anonymous trace stays in auditLogs.
    */
   async function deleteAccount(uid, body) {
@@ -88,8 +89,9 @@ export function createProfileService({ auth, db, verifyPassword, blocks, devices
       throw error;
     }
 
-    // TODO(comments and chat): delete or anonymise the user's comments and messages here.
+    // TODO(chat): delete or anonymise the user's messages here.
     if (posts) await posts.removeAllFor(uid);
+    if (comments) await comments.removeAllFor(uid);
     await db.collection('otpCodes').doc(uid).delete();
     if (blocks) await blocks.removeAllFor(uid);
     if (devices) await devices.removeAllFor(uid);

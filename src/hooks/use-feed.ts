@@ -2,10 +2,17 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { ApiError } from '@/services/api-client';
-import { feedQuery, listPosts, postsChangedAt, type FeedFilters, type Post } from '@/services/posts-service';
+import {
+  feedQuery,
+  listPosts,
+  postsChangedAt,
+  withLatestCommentCount,
+  type FeedFilters,
+  type Post,
+} from '@/services/posts-service';
 
 /** Coming back to the feed after this long reloads it. */
-const STALE_AFTER_MS = 60_000;
+const STALE_AFTER_MS = 5 * 60_000;
 
 type Loaded = { query: string; posts: Post[]; nextCursor: string | null };
 
@@ -44,6 +51,7 @@ export function useFeed(filters: FeedFilters | null) {
       const fresh =
         current?.query === query && current.at > postsChangedAt() && Date.now() - current.at < STALE_AFTER_MS;
       if (!fresh) load();
+      else setLoaded((before) => before && { ...before, posts: before.posts.map(withLatestCommentCount) });
     }, [load, query]),
   );
 

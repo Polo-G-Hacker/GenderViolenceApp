@@ -182,6 +182,12 @@ export function validatePostUpdate(body, now) {
   return checkPostFields(sent, body, now);
 }
 
+export function validateNewComment(body) {
+  const { value, error } = textBetween(body.text, 1, 500, 'Write a comment (up to 500 characters).');
+  if (error) throw new HttpError(400, 'VALIDATION', error, { fields: { text: error } });
+  return { text: value };
+}
+
 /** Filters of the feed, from the address: ?city= &neighbourhood= &category= &limit= &cursor= */
 export function validatePostFilters(query) {
   const category = text(query.category);

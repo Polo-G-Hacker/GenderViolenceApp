@@ -1,0 +1,89 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+
+import { BlockDialog } from '@/components/block-dialog';
+import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
+import { ConfirmDialog } from '@/components/ui/dialog';
+import { ApiError } from '@/services/api-client';
+import { deletePost, type Post } from '@/services/posts-service';
+
+type Props = {
+  /** The post whose "..." was tapped; null keeps the menu closed. */
+  post: Post | null;
+  onClose: () => void;
+  /** The post was deleted, or its author blocked: it must leave the screen. */
+  onGone: () => void;
+};
+
+/**
+ * The "..." menu of a post, with its pop-ups: edit and delete for my posts, block for others.
+ * TODO: "Chat privately" and "Report post" (Stitch) come with the chat and reporting features.
+ */
+export function PostMenu({ post, onClose, onGone }: Props) {
+  const [step, setStep] = useState<'menu' | 'delete' | 'block'>('menu');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string>();
+
+  function close() {
+    setStep('menu');
+    setError(undefined);
+    onClose();
+  }
+
+  function gone() {
+    close();
+    onGone();
+  }
+
+  async function remove() {
+    if (!post) return;
+    setSending(true);
+    setError(undefined);
+    try {
+      await deletePost(post.id);
+      gone();
+    } catch (problem) {
+      setError(problem instanceof ApiError ? problem.message : 'Something went wrong. Please try again.');
+    } finally {
+      setSending(false);
+    }
+  }
+
+  function edit() {
+    if (!post) return;
+    close();
+    router.push({ pathname: '/new-post', params: { id: post.id } });
+  }
+
+  const actions: SheetAction[] = post?.isMine
+    ? [
+        { icon: 'create-outline', label: 'Edit post', onPress: edit },
+        { icon: 'trash-outline', label: 'Delete post', danger: true, onPress: () => setStep('delete') },
+      ]
+    : [
+        {
+          icon: 'ban-outline',
+          label: `Block ${post?.author.displayName ?? ''}`,
+          danger: true,
+          onPress: () => setStep('block'),
+        },
+      ];
+
+  return (
+    <>
+      <ActionSheet visible={!!post && step === 'menu'} actions={actions} onCancel={close} />
+      <ConfirmDialog
+        visible={!!post && step === 'delete'}
+        icon="trash-outline"
+        title="Delete this post?"
+        message="It will disappear from the community feed, with its comments. This cannot be undone."
+        confirmLabel="Delete"
+        loading={sending}
+        error={error}
+        onConfirm={remove}
+        onCancel={close}
+      />
+      <BlockDialog person={post && step === 'block' ? post.author : null} onCancel={close} onBlocked={gone} />
+    </>
+  );
+}

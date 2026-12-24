@@ -6,10 +6,13 @@
  *   POST   /posts        -> share a post
  *   PATCH  /posts/:id    -> edit my post
  *   DELETE /posts/:id    -> delete my post
+ *   GET    /posts/:id/comments             -> comments, oldest first
+ *   POST   /posts/:id/comments             -> add a comment { text }
+ *   DELETE /posts/:id/comments/:commentId  -> delete my comment
  */
 import { Router } from 'express';
 
-export function createPostsRouter({ requireAuth, posts }) {
+export function createPostsRouter({ requireAuth, posts, comments }) {
   const router = Router();
   router.use(requireAuth);
 
@@ -37,6 +40,20 @@ export function createPostsRouter({ requireAuth, posts }) {
   router.delete('/:id', async (req, res) => {
     res.json(await posts.remove(req.user.uid, req.params.id));
   });
+
+  if (comments) {
+    router.get('/:id/comments', async (req, res) => {
+      res.json(await comments.list(req.user.uid, req.params.id));
+    });
+
+    router.post('/:id/comments', async (req, res) => {
+      res.status(201).json(await comments.add(req.user.uid, req.params.id, req.body ?? {}));
+    });
+
+    router.delete('/:id/comments/:commentId', async (req, res) => {
+      res.json(await comments.remove(req.user.uid, req.params.id, req.params.commentId));
+    });
+  }
 
   return router;
 }

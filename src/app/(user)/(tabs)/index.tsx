@@ -6,26 +6,22 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PostCard } from '@/components/post-card';
+import { PostMenu } from '@/components/post-menu';
 import { SafeVoiceLogo } from '@/components/safevoice-logo';
-import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
-import { ChoiceDialog, ConfirmDialog } from '@/components/ui/dialog';
+import { ChoiceDialog } from '@/components/ui/dialog';
 import { CITIES } from '@/constants/areas';
 import { POST_CATEGORIES, type PostCategory } from '@/constants/posts';
 import { Brand, Spacing, Type } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
-import { ApiError } from '@/services/api-client';
-import { blockUser } from '@/services/block-service';
-import { deletePost, type FeedFilters, type Post } from '@/services/posts-service';
+import type { FeedFilters, Post } from '@/services/posts-service';
 import { getMyProfile } from '@/services/profile-service';
 
 const EVERYWHERE = 'everywhere';
 
 type Area = { city: string; neighbourhood: string };
 type Chosen = 'all' | 'near' | PostCategory;
-/** What is open on top of the feed for one post. */
-type PostAction = { step: 'menu' | 'delete' | 'block'; post: Post };
 
 export default function HomeTab() {
   /** undefined: loading. null: unknown, so the feed shows every area. */
@@ -34,9 +30,7 @@ export default function HomeTab() {
   const [picked, setPicked] = useState<string>();
   const [choosingArea, setChoosingArea] = useState(false);
   const [chosen, setChosen] = useState<Chosen>('all');
-  const [action, setAction] = useState<PostAction | null>(null);
-  const [sending, setSending] = useState(false);
-  const [actionError, setActionError] = useState<string>();
+  const [menuPost, setMenuPost] = useState<Post | null>(null);
 
   useEffect(() => {
     getMyProfile()
@@ -57,25 +51,8 @@ export default function HomeTab() {
     setChoosingArea(false);
   }
 
-  function closeAction() {
-    setAction(null);
-    setActionError(undefined);
-  }
-
-  async function runAction() {
-    if (!action) return;
-    setSending(true);
-    setActionError(undefined);
-    try {
-      if (action.step === 'delete') await deletePost(action.post.id);
-      else await blockUser(action.post.author.uid);
-      closeAction();
-      feed.load();
-    } catch (problem) {
-      setActionError(problem instanceof ApiError ? problem.message : 'Something went wrong. Please try again.');
-    } finally {
-      setSending(false);
-    }
+  function openPost(post: Post) {
+    router.push({ pathname: '/post/[id]', params: { id: post.id } });
   }
 
   return (
@@ -106,7 +83,7 @@ export default function HomeTab() {
       <FlatList
         data={feed.posts ?? []}
         keyExtractor={(post) => post.id}
-        renderItem={({ item }) => <PostCard post={item} onMenu={(post) => setAction({ step: 'menu', post })} />}
+        renderItem={({ item }) => <PostCard post={item} onMenu={setMenuPost} onOpen={openPost} />}
         contentContainerStyle={styles.list}
         refreshControl={
           <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} colors={[Brand.primary]} tintColor={Brand.primary} />
@@ -164,33 +141,7 @@ export default function HomeTab() {
         onCancel={() => setChoosingArea(false)}
       />
 
-      <ActionSheet
-        visible={action?.step === 'menu'}
-        actions={action ? menuFor(action.post, setAction) : []}
-        onCancel={closeAction}
-      />
-      <ConfirmDialog
-        visible={action?.step === 'delete'}
-        icon="trash-outline"
-        title="Delete this post?"
-        message="It will disappear from the community feed. This cannot be undone."
-        confirmLabel="Delete"
-        loading={sending}
-        error={actionError}
-        onConfirm={runAction}
-        onCancel={closeAction}
-      />
-      <ConfirmDialog
-        visible={action?.step === 'block'}
-        icon="ban-outline"
-        title={`Block ${action?.post.author.displayName ?? ''}?`}
-        message="You won't see each other's posts, and they won't be told. You can unblock them from your profile."
-        confirmLabel="Block"
-        loading={sending}
-        error={actionError}
-        onConfirm={runAction}
-        onCancel={closeAction}
-      />
+      <PostMenu post={menuPost} onClose={() => setMenuPost(null)} onGone={feed.load} />
     </SafeAreaView>
   );
 }
@@ -205,26 +156,6 @@ function filtersFor(chosen: Chosen, city: string, home: Area | null): FeedFilter
 
 function cityLabel(city: string) {
   return city === EVERYWHERE ? 'All of Cameroon' : city;
-}
-
-/** TODO: "Chat privately" and "Report post" (Stitch) come with the chat and reporting features. */
-function menuFor(post: Post, open: (action: PostAction | null) => void): SheetAction[] {
-  if (!post.isMine) {
-    return [
-      { icon: 'ban-outline', label: `Block ${post.author.displayName}`, danger: true, onPress: () => open({ step: 'block', post }) },
-    ];
-  }
-  return [
-    {
-      icon: 'create-outline',
-      label: 'Edit post',
-      onPress: () => {
-        open(null);
-        router.push({ pathname: '/new-post', params: { id: post.id } });
-      },
-    },
-    { icon: 'trash-outline', label: 'Delete post', danger: true, onPress: () => open({ step: 'delete', post }) },
-  ];
 }
 
 const styles = StyleSheet.create({

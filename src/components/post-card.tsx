@@ -12,12 +12,16 @@ type Props = {
   post: Post;
   /** Opens the "..." menu. */
   onMenu: (post: Post) => void;
+  /** Opens the post page. */
+  onOpen?: (post: Post) => void;
+  /** On the post page: the whole text, and no comment count (it is under the post). */
+  full?: boolean;
 };
 
-/** One post in the feed. Tapping it shows the whole text; a sensitive post stays hidden until then. */
-export function PostCard({ post, onMenu }: Props) {
-  const [open, setOpen] = useState(false);
-  const hidden = post.sensitive && !open;
+/** One post, in the feed or on its own page. A sensitive post stays hidden until the reader taps. */
+export function PostCard({ post, onMenu, onOpen, full = false }: Props) {
+  const [revealed, setRevealed] = useState(false);
+  const hidden = post.sensitive && !revealed;
 
   return (
     <View style={styles.card}>
@@ -58,7 +62,7 @@ export function PostCard({ post, onMenu }: Props) {
       </View>
 
       {hidden ? (
-        <Pressable onPress={() => setOpen(true)} accessibilityRole="button" style={styles.cover}>
+        <Pressable onPress={() => setRevealed(true)} accessibilityRole="button" style={styles.cover}>
           <View style={styles.coverPill}>
             <Ionicons name="eye-off-outline" size={18} color={Brand.primary} />
             <Text style={styles.coverText}>Sensitive content · Tap to view</Text>
@@ -66,26 +70,29 @@ export function PostCard({ post, onMenu }: Props) {
         </Pressable>
       ) : (
         <Pressable
-          onPress={() => setOpen((value) => !value)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityHint={open ? 'Shows less' : 'Shows the whole post'}
+          onPress={() => onOpen?.(post)}
+          disabled={!onOpen}
+          accessibilityRole={onOpen ? 'button' : undefined}
+          accessibilityHint={onOpen ? 'Opens the post and its comments' : undefined}
           style={styles.body}>
           <Text style={styles.title}>{post.title}</Text>
-          <Text style={styles.text} numberOfLines={open ? undefined : 2}>
+          <Text style={styles.text} numberOfLines={full ? undefined : 2}>
             {post.text}
           </Text>
-          {open && <Text style={styles.muted}>Happened: {whenShort(post.happenedAt)}</Text>}
+          {full && <Text style={styles.muted}>Happened: {whenShort(post.happenedAt)}</Text>}
         </Pressable>
       )}
 
-      <View
-        style={styles.footer}
-        accessible
-        accessibilityLabel={`${post.commentCount} ${post.commentCount === 1 ? 'comment' : 'comments'}`}>
-        <Ionicons name="chatbubble-outline" size={18} color={Brand.textMuted} />
-        <Text style={styles.count}>{post.commentCount}</Text>
-      </View>
+      {!full && (
+        <Pressable
+          onPress={() => onOpen?.(post)}
+          accessibilityRole="button"
+          accessibilityLabel={`${post.commentCount} ${post.commentCount === 1 ? 'comment' : 'comments'} on "${post.title}"`}
+          style={styles.footer}>
+          <Ionicons name="chatbubble-outline" size={18} color={Brand.textMuted} />
+          <Text style={styles.count}>{post.commentCount}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

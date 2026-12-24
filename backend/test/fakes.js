@@ -3,6 +3,9 @@
  * They implement just the methods the services call.
  */
 
+/** Stands in for Firestore's FieldValue.increment(n). */
+export const fakeIncrement = (by) => ({ fakeIncrement: by });
+
 export function createFakeDb() {
   const store = new Map(); // "collection/id" -> data
   let nextId = 1;
@@ -19,7 +22,11 @@ export function createFakeDb() {
       },
       async update(changes) {
         if (!store.has(key)) throw new Error(`No document ${key}`);
-        store.set(key, { ...store.get(key), ...changes });
+        const before = store.get(key);
+        const next = Object.entries(changes).map(([field, value]) =>
+          value?.fakeIncrement === undefined ? [field, value] : [field, (before[field] ?? 0) + value.fakeIncrement],
+        );
+        store.set(key, { ...before, ...Object.fromEntries(next) });
       },
       async delete() {
         store.delete(key);

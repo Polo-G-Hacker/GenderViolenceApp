@@ -16,7 +16,7 @@ const MAX_BATCHES = 6;
 /** @param deps.blocks the block service: people who blocked each other don't see each other's posts */
 export function createPostsService({ db, blocks, now = () => new Date() }) {
   const posts = db.collection('posts');
-  const users = db.collection('users');
+  const comments = db.collection('comments');
 
   async function create(uid, body) {
     const input = validateNewPost(body, now());
@@ -99,7 +99,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
   async function remove(uid, id) {
     const post = (await findOwn(uid, id)).data();
     if (post.reportCount > 0) await posts.doc(id).update({ status: 'deleted', deletedAt: now() });
-    else await posts.doc(id).delete();
+    else await deleteWithComments(id);
     return { deleted: true };
   }
 
@@ -108,7 +108,17 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     for (;;) {
       const { docs } = await posts.where('authorUid', '==', uid).limit(200).get();
       if (docs.length === 0) return;
-      await Promise.all(docs.map((doc) => posts.doc(doc.id).delete()));
+      await Promise.all(docs.map((doc) => deleteWithComments(doc.id)));
+    }
+  }
+
+  /** Post first, so nobody can add a comment while the old ones are being deleted. */
+  async function deleteWithComments(id) {
+    await posts.doc(id).delete();
+    for (;;) {
+      const { docs } = await comments.where('postId', '==', id).limit(200).get();
+      if (docs.length === 0) return;
+      await Promise.all(docs.map((doc) => comments.doc(doc.id).delete()));
     }
   }
 
@@ -134,15 +144,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
 
   /** What the app receives: the author's short name only, never their phone, email or full name. */
   async function present(uid, docs) {
-    const authorUids = [...new Set(docs.map((doc) => doc.data().authorUid))];
-    const names = new Map(
-      await Promise.all(
-        authorUids.map(async (authorUid) => {
-          const profile = await users.doc(authorUid).get();
-          return [authorUid, shortName(profile.data()?.fullName)];
-        }),
-      ),
-    );
+    const names = await authorNames(db, docs.map((doc) => doc.data().authorUid));
     return docs.map((doc) => {
       const post = doc.data();
       return {
@@ -164,6 +166,16 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
   }
 
   return { create, list, get, listMine, update, remove, removeAllFor };
+}
+
+/** Map of uid -> "Paul E.", for the authors of posts and comments. */
+export async function authorNames(db, uids) {
+  const users = db.collection('users');
+  return new Map(
+    await Promise.all(
+      [...new Set(uids)].map(async (uid) => [uid, shortName((await users.doc(uid).get()).data()?.fullName)]),
+    ),
+  );
 }
 
 const notFound = () => new HttpError(404, 'POST_NOT_FOUND', 'This post is no longer available.');

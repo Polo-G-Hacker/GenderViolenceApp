@@ -31,12 +31,26 @@ export type FeedFilters = { city?: string; neighbourhood?: string; category?: Po
 export type FeedPage = { posts: Post[]; nextCursor: string | null };
 
 let changedAt = 0;
-const markChanged = () => {
+
+/** Call it after a change that must reload the feed. */
+export function markPostsChanged() {
   changedAt = Date.now();
-};
+}
 
 /** When this phone last shared, edited or deleted a post: the feed reloads if it is older than that. */
 export const postsChangedAt = () => changedAt;
+
+const commentCounts = new Map<string, number>();
+
+/** The post page tells the feed the latest number of comments, so the feed doesn't have to reload. */
+export function rememberCommentCount(postId: string, count: number) {
+  commentCounts.set(postId, count);
+}
+
+export function withLatestCommentCount(post: Post): Post {
+  const commentCount = commentCounts.get(post.id);
+  return commentCount === undefined || commentCount === post.commentCount ? post : { ...post, commentCount };
+}
 
 /** { city: 'Douala' } -> "city=Douala" */
 export function feedQuery(filters: FeedFilters) {
@@ -56,6 +70,7 @@ export async function listPosts(query: string, cursor?: string): Promise<FeedPag
   for (let tries = 0; tries < 4 && page.posts.length === 0 && page.nextCursor; tries += 1) {
     page = await getJson<FeedPage>(path(page.nextCursor), { auth: true });
   }
+  for (const post of page.posts) commentCounts.delete(post.id); // the server's number is newer
   return page;
 }
 
@@ -65,17 +80,17 @@ export function getPost(id: string): Promise<Post> {
 
 export async function createPost(input: PostInput): Promise<Post> {
   const post = await postJson<Post>('/posts', input, { auth: true });
-  markChanged();
+  markPostsChanged();
   return post;
 }
 
 export async function updatePost(id: string, changes: Partial<PostInput>): Promise<Post> {
   const post = await patchJson<Post>(`/posts/${encodeURIComponent(id)}`, changes, { auth: true });
-  markChanged();
+  markPostsChanged();
   return post;
 }
 
 export async function deletePost(id: string): Promise<void> {
   await deleteJson(`/posts/${encodeURIComponent(id)}`, { auth: true });
-  markChanged();
+  markPostsChanged();
 }
