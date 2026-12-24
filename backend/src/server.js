@@ -14,6 +14,7 @@ import { createDeviceService } from './services/device-service.js';
 import { sendOtpEmail, sendSignInAlertEmail } from './services/email-service.js';
 import { createOtpService } from './services/otp-service.js';
 import { createPasswordVerifier } from './services/password-service.js';
+import { createPostsService } from './services/posts-service.js';
 import { createProfileService } from './services/profile-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
@@ -22,11 +23,12 @@ const devices = createDeviceService({ db, sendSignInAlert: sendSignInAlertEmail 
 const accounts = createAccountService({ auth, db, otp, verifyPassword, devices });
 
 const blocks = createBlockService({ db });
-const profiles = createProfileService({ auth, db, verifyPassword, blocks, devices });
+const posts = createPostsService({ db, blocks });
+const profiles = createProfileService({ auth, db, verifyPassword, blocks, devices, posts });
 const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
 
-createApp({ accounts, profiles, requireAuth, blocks, audit }).listen(config.port, '0.0.0.0', () => {
+createApp({ accounts, profiles, requireAuth, blocks, audit, posts }).listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);
   for (const { name, address } of localAddresses()) {
     console.log(`  http://${address}:${config.port}   [${name}]`);

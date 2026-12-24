@@ -5,13 +5,14 @@
 
 export function createFakeDb() {
   const store = new Map(); // "collection/id" -> data
+  let nextId = 1;
 
   function doc(collection, id) {
     const key = `${collection}/${id}`;
     return {
       async get() {
         const data = store.get(key);
-        return { exists: data !== undefined, data: () => (data ? { ...data } : undefined) };
+        return { id, exists: data !== undefined, data: () => (data ? { ...data } : undefined) };
       },
       async set(data) {
         store.set(key, { ...data });
@@ -26,14 +27,34 @@ export function createFakeDb() {
     };
   }
 
+  /** orderBy(...).startAfter(snapshot).limit(n).get(), like Firestore: ties are sorted by id. */
+  function ordered(name, field, direction, { after, max = Infinity } = {}) {
+    return {
+      startAfter: (snapshot) => ordered(name, field, direction, { after: snapshot, max }),
+      limit: (count) => ordered(name, field, direction, { after, max: count }),
+      async get() {
+        const sign = direction === 'desc' ? -1 : 1;
+        const compare = (a, b) => sign * (a.data()[field] - b.data()[field] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+        const docs = [...store.entries()]
+          .filter(([key, data]) => key.startsWith(`${name}/`) && data[field] !== undefined)
+          .map(([key, data]) => ({ id: key.split('/')[1], data: () => ({ ...data }) }))
+          .sort(compare)
+          .filter((entry) => !after || compare(entry, after) > 0)
+          .slice(0, max);
+        return { empty: docs.length === 0, size: docs.length, docs };
+      },
+    };
+  }
+
   function collection(name) {
     return {
       doc: (id) => doc(name, id),
       async add(data) {
-        const id = `auto${store.size + 1}`;
+        const id = `auto${nextId++}`; // a counter, so an id is never reused after a delete
         store.set(`${name}/${id}`, { ...data });
         return { id };
       },
+      orderBy: (field, direction = 'asc') => ordered(name, field, direction),
       where(field, op, value) {
         return {
           limit: () => ({

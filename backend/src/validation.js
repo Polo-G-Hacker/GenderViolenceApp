@@ -129,3 +129,73 @@ export function validatePasswordChange(body) {
   }
   return { currentPassword, newPassword };
 }
+
+/** Categories of the "Share information" form. The app shows the labels. */
+export const POST_CATEGORIES = ['gbv', 'kidnapping', 'alert', 'safety_tip'];
+
+const CLOCK_TOLERANCE_MS = 5 * 60 * 1000; // a phone's clock can be a little fast
+
+/** Each check returns { value } or { error }. */
+const POST_CHECKS = {
+  title: (value) => textBetween(value, 3, 100, 'Write a short title (3 to 100 characters).'),
+  text: (value) => textBetween(value, 10, 1000, 'Describe what happened (10 to 1000 characters).'),
+  category: (value) => (POST_CATEGORIES.includes(value) ? { value } : { error: 'Choose a category.' }),
+  city: (value) => textBetween(value, 1, 60, 'Choose the city.'),
+  neighbourhood: (value) => textBetween(value, 1, 60, 'Choose the neighbourhood.'),
+  happenedAt: (value, now) => {
+    const date = new Date(typeof value === 'string' ? value : NaN);
+    if (Number.isNaN(date.getTime())) return { error: 'Choose when it happened.' };
+    if (date.getTime() > now.getTime() + CLOCK_TOLERANCE_MS) return { error: 'Choose a time in the past.' };
+    return { value: date };
+  },
+  sensitive: (value) => (typeof value === 'boolean' ? { value } : { error: 'Choose yes or no.' }),
+};
+
+function textBetween(raw, min, max, error) {
+  const value = text(raw);
+  return value.length >= min && value.length <= max ? { value } : { error };
+}
+
+function checkPostFields(names, body, now) {
+  const fields = {};
+  const values = {};
+  for (const name of names) {
+    const { value, error } = POST_CHECKS[name](body[name], now);
+    if (error) fields[name] = error;
+    else values[name] = value;
+  }
+  if (Object.keys(fields).length > 0) {
+    throw new HttpError(400, 'VALIDATION', 'Some fields need your attention.', { fields });
+  }
+  return values;
+}
+
+/** Everything is required, except `sensitive` (false when not sent). */
+export function validateNewPost(body, now) {
+  return checkPostFields(Object.keys(POST_CHECKS), { sensitive: false, ...body }, now);
+}
+
+/** Every field is optional, but at least one must be sent. */
+export function validatePostUpdate(body, now) {
+  const sent = Object.keys(POST_CHECKS).filter((name) => body[name] !== undefined);
+  if (sent.length === 0) throw new HttpError(400, 'VALIDATION', 'Nothing to change.');
+  return checkPostFields(sent, body, now);
+}
+
+/** Filters of the feed, from the address: ?city= &neighbourhood= &category= &limit= &cursor= */
+export function validatePostFilters(query) {
+  const category = text(query.category);
+  if (category && !POST_CATEGORIES.includes(category)) {
+    throw new HttpError(400, 'VALIDATION', 'Choose a category from the list.');
+  }
+  const cursor = text(query.cursor);
+  if (cursor.includes('/')) throw new HttpError(400, 'BAD_CURSOR', 'Please refresh the feed.');
+  const limit = Number.parseInt(text(query.limit), 10) || 20;
+  return {
+    city: text(query.city),
+    neighbourhood: text(query.neighbourhood),
+    category,
+    cursor,
+    limit: Math.min(Math.max(limit, 1), 50),
+  };
+}

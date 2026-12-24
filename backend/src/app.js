@@ -8,6 +8,7 @@ import { HttpError } from './errors.js';
 import { createAdminRouter } from './routes/admin-routes.js';
 import { createAuthRouter } from './routes/auth-routes.js';
 import { createMeRouter } from './routes/me-routes.js';
+import { createPostsRouter } from './routes/posts-routes.js';
 
 /**
  * @param deps.accounts     sign-up, OTP, sign-in (services/account-service.js)
@@ -15,8 +16,9 @@ import { createMeRouter } from './routes/me-routes.js';
  * @param deps.requireAuth  middleware that checks the sign-in (middleware/require-auth.js)
  * @param deps.blocks       blocked users (services/block-service.js)
  * @param deps.audit        the admin audit log (services/audit-service.js)
+ * @param deps.posts        community posts (services/posts-service.js)
  */
-export function createApp({ accounts, profiles, requireAuth, blocks, audit }) {
+export function createApp({ accounts, profiles, requireAuth, blocks, audit, posts }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
@@ -24,6 +26,7 @@ export function createApp({ accounts, profiles, requireAuth, blocks, audit }) {
   app.get('/health', (req, res) => res.json({ ok: true }));
   app.use('/auth', createAuthRouter(accounts));
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
+  if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts }));
   if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));
 
   app.use((req, res) => {

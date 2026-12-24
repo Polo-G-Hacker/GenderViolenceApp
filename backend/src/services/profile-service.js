@@ -13,8 +13,9 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  *        Needed for changePassword and deleteAccount.
  * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
  * @param deps.devices the device service (services/device-service.js): sign-in history.
+ * @param deps.posts the posts service (services/posts-service.js). Needed for exportData and deleteAccount.
  */
-export function createProfileService({ auth, db, verifyPassword, blocks, devices, now = () => new Date() }) {
+export function createProfileService({ auth, db, verifyPassword, blocks, devices, posts, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function getProfile(uid) {
@@ -59,12 +60,13 @@ export function createProfileService({ auth, db, verifyPassword, blocks, devices
       settings,
       blockedUsers: blocks ? await blocks.list(uid) : [],
       signInDevices: await listDevices(uid),
-      // TODO(posts and chat teammates): add the user's posts, comments and messages here.
+      posts: posts ? await posts.listMine(uid) : [],
+      // TODO(comments and chat): add the user's comments and messages here.
     };
   }
 
   /**
-   * Deletes the account after checking the password: verification codes, blocks,
+   * Deletes the account after checking the password: posts, verification codes, blocks,
    * the profile and the sign-in account. Only an anonymous trace stays in auditLogs.
    */
   async function deleteAccount(uid, body) {
@@ -86,7 +88,8 @@ export function createProfileService({ auth, db, verifyPassword, blocks, devices
       throw error;
     }
 
-    // TODO(posts and chat teammates): delete or anonymise the user's posts, comments and messages here.
+    // TODO(comments and chat): delete or anonymise the user's comments and messages here.
+    if (posts) await posts.removeAllFor(uid);
     await db.collection('otpCodes').doc(uid).delete();
     if (blocks) await blocks.removeAllFor(uid);
     if (devices) await devices.removeAllFor(uid);
