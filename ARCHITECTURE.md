@@ -156,9 +156,10 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | **`(user)/`** | | **User area** | |
 | `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
 | `(user)/(tabs)/_layout.tsx` | — | **User tab bar**: Home · Chat · Profile | done |
-| `(user)/(tabs)/index.tsx` | `/` | Home tab — temporary dashboard | **to do: home feed** |
+| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, block others) | done (search, notifications bell, top posts, comments, reporting: **to do**) |
 | `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab — "coming soon" | **to do: private chat** |
 | `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done (counts and posts: **to do**) |
+| `(user)/new-post.tsx` | `/new-post` | Share information: category, title, text, area, date, sensitive. With `?id=` it edits that post | done (photos, video, audio: **to do**) |
 | `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and security: area (change / update from location), who can message me, show my area, change password, sign out on all devices, download my data, delete my account (password pop-up) | done |
 | `(user)/blocked-users.tsx` | `/blocked-users` | Blocked users: list, Unblock pop-up, empty state. People are blocked from chat/posts with `blockUser()` | done |
 | **`(admin)/`** | | **Admin area** | |
@@ -192,6 +193,9 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `ui/select-field.tsx` | Dropdown that opens a bottom sheet list; `allowCustom` adds "Not in the list? Type it" | sign-up, edit profile (city, neighbourhood) |
 | `ui/checkbox.tsx` | Checkbox with text that can contain links | sign-up (terms) |
 | `ui/otp-input.tsx` | The 6 code boxes (one hidden input underneath, so paste and autofill work) | verify-otp |
+| `ui/chip.tsx` | Round choice, red when selected | Home, new post |
+| `ui/action-sheet.tsx` | Menu that slides up from the bottom, with Cancel | Home (post menu) |
+| `post-card.tsx` | One post in the feed | Home |
 | `safevoice-logo.tsx` | Red shield in a pink circle + "SafeVoice" | welcome, sign-in, dashboards |
 | `auth-header.tsx` | Back button + optional "Private & encrypted" badge | sign-up, verify-otp, legal pages |
 | `page-header.tsx` | Back button + page title | edit profile, help, change password, coming-soon pages |
@@ -214,6 +218,7 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `profile-service.ts` | `getMyProfile` (with `settings`), `updateMyProfile`, `changeMyPassword`, `updateMySettings`, `signOutEverywhere`, `exportMyData`, `deleteMyAccount` (all through `/me`), and display helpers `initials`, `memberSince`, `formatPhone` |
 | `device-service.ts` | `getThisDevice()`: a random id made once per installation + the phone's model name, sent at sign-in for "Recent sign-ins" |
 | `admin-service.ts` | Admin-only calls: `getMyActions()` (`/admin/me/actions`). **Add Users, Posts and Logs calls here** |
+| `posts-service.ts` | `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost` (through `/posts`) |
 | `block-service.ts` | `listBlockedUsers`, `blockUser(uid)`, `unblockUser(uid)` (through `/me/blocks`) and `blockedOn()` ("12 Dec 2026") |
 | `location-service.ts` | "Use my current location": GPS once, **on the phone**, to find the city and neighbourhood names. The position is never stored or sent |
 
@@ -224,8 +229,10 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `providers/auth-provider.tsx` | Follows Firebase's sign-in state and shares `{ user, role, loading }` with the whole app through `useAuth()`. The role comes from the token's custom claim (set by `npm run set-role`) |
 | `lib/firebase.ts` | Starts Firebase **once**: `auth` (with the session saved on the phone) and `db` (Firestore) |
 | `hooks/use-settings.ts` | `useSettings()`: loads the profile and settings, `save(change)` moves the switch at once and puts it back if saving fails |
+| `hooks/use-feed.ts` | `useFeed(filters)`: the posts page by page; reloads when the filters change or after a post was shared or edited |
 | `hooks/use-countdown.ts` | `useCountdown(seconds)` and `formatSeconds()`: the "Resend in 01:40" timer |
 | `utils/validation.ts` | Pure functions that return an error message or `undefined`: email, Cameroon phone (`normalizeCameroonPhone`), name, passwords. **The backend repeats the same rules** in `backend/src/validation.js` |
+| `utils/time.ts` | `timeAgo` ("2h ago"), `clockTime`, `atTime` |
 | `types/firebase-auth-rn.d.ts` | Tells TypeScript that Firebase's React Native function `getReactNativePersistence` exists |
 
 ### 5.5 `src/constants/` — fixed values
@@ -234,6 +241,7 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 |---|---|
 | `theme.ts` | **Design tokens from Stitch**: `Brand` (colours), `Radius` (corners), `Spacing`, `AppFonts`, `Type` (text styles like `Type.bodyMd`), `Shadow`. Never type a colour like `'#C62828'` in a screen: use `Brand.primary`. Add new tokens; don't rename existing ones |
 | `navigation.ts` | `STACK_OPTIONS`, used by every `Stack`: no default header, and **no swipe-to-go-back** (going back is the screen's back button or Android's Back) |
+| `posts.ts` | Post categories (keys and labels) and text limits, same as the backend |
 | `areas.ts` | Cities and neighbourhoods offered in the pickers. **Add more here** |
 | `legal.ts` | The text of the Terms of Use and Privacy Policy (draft to be reviewed) |
 | `firebase-config.ts` | Which Firebase project the app uses. These values are public by design; security comes from sign-in and `firestore.rules` |
