@@ -39,7 +39,7 @@ export default function HelpScreen() {
           ]}
         />
         <Text style={styles.note}>
-          To change your email address or delete your account, write to us from the email of your account.
+          To change your email address, write to us from the email of your account. To delete your account, go to Profile, then Privacy and security.
         </Text>
       </ScrollView>
     </SafeAreaView>

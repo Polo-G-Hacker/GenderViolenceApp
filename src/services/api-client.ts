@@ -1,6 +1,6 @@
 /**
  * The one place that calls the SafeVoice backend.
- * Services use `postJson`, `getJson` and `patchJson`; screens never call `fetch` themselves.
+ * Services use `getJson`, `postJson`, `patchJson` and `deleteJson`; screens never call `fetch` themselves.
  * With `{ auth: true }`, the signed-in user's Firebase ID token is sent, so the backend
  * knows who is asking (see backend/src/middleware/require-auth.js).
  */
@@ -68,3 +68,4 @@ async function request<T>(method: string, path: string, body: unknown, options: 
 export const getJson = <T>(path: string, options?: Options) => request<T>('GET', path, undefined, options);
 export const postJson = <T>(path: string, body: unknown, options?: Options) => request<T>('POST', path, body, options);
 export const patchJson = <T>(path: string, body: unknown, options?: Options) => request<T>('PATCH', path, body, options);
+export const deleteJson = <T>(path: string, options?: Options) => request<T>('DELETE', path, undefined, options);

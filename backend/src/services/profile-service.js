@@ -3,21 +3,83 @@
  * a user may change themselves. Email and role can't be changed here.
  */
 import { HttpError } from '../errors.js';
+import { mergeSettings, validateSettingsUpdate } from '../settings.js';
 import { validatePasswordChange, validateProfileUpdate } from '../validation.js';
 
 const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'role', 'createdAt'];
 
 /**
  * @param deps.verifyPassword (email, password) => Promise<{ uid }>, from services/password-service.js.
- *        Only needed for changePassword.
+ *        Needed for changePassword and deleteAccount.
+ * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
  */
-export function createProfileService({ auth, db, verifyPassword, now = () => new Date() }) {
+export function createProfileService({ auth, db, verifyPassword, blocks, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function getProfile(uid) {
     const snapshot = await users.doc(uid).get();
     if (!snapshot.exists) throw new HttpError(404, 'PROFILE_NOT_FOUND', 'We could not find your profile.');
-    return pick(snapshot.data());
+    return { ...pick(snapshot.data()), settings: mergeSettings(snapshot.data().settings) };
+  }
+
+  /** Privacy and notification choices (see src/settings.js). Returns the full settings. */
+  async function updateSettings(uid, body) {
+    const change = validateSettingsUpdate(body);
+    const snapshot = await users.doc(uid).get();
+    const settings = mergeSettings(snapshot.data()?.settings, change);
+    await users.doc(uid).update({ settings, updatedAt: now() });
+    return settings;
+  }
+
+  /** Ends every session of the account, on every phone. */
+  async function signOutEverywhere(uid) {
+    await auth.revokeRefreshTokens(uid);
+    return { signedOut: true };
+  }
+
+  /** Everything SafeVoice keeps about the user, in one JSON document ("Download my data"). */
+  async function exportData(uid) {
+    const profile = await getProfile(uid);
+    const { settings, ...account } = profile;
+    return {
+      exportedAt: now().toISOString(),
+      account,
+      settings,
+      blockedUsers: blocks ? await blocks.list(uid) : [],
+      // TODO(posts and chat teammates): add the user's posts, comments and messages here.
+    };
+  }
+
+  /**
+   * Deletes the account after checking the password: verification codes, blocks,
+   * the profile and the sign-in account. Only an anonymous trace stays in auditLogs.
+   */
+  async function deleteAccount(uid, body) {
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!password) {
+      throw new HttpError(400, 'VALIDATION', 'Enter your password to confirm.', {
+        fields: { password: 'Enter your password to confirm.' },
+      });
+    }
+    const user = await auth.getUser(uid);
+    try {
+      await verifyPassword(user.email, password);
+    } catch (error) {
+      if (error instanceof HttpError && error.code === 'INVALID_CREDENTIALS') {
+        throw new HttpError(400, 'VALIDATION', 'Your password is not correct.', {
+          fields: { password: 'Your password is not correct.' },
+        });
+      }
+      throw error;
+    }
+
+    // TODO(posts and chat teammates): delete or anonymise the user's posts, comments and messages here.
+    await db.collection('otpCodes').doc(uid).delete();
+    if (blocks) await blocks.removeAllFor(uid);
+    await users.doc(uid).delete();
+    await auth.deleteUser(uid);
+    await db.collection('auditLogs').add({ action: 'account.deleted', targetUid: uid, changedBy: 'the user', at: now() });
+    return { deleted: true };
   }
 
   async function updateProfile(uid, body) {
@@ -62,7 +124,7 @@ export function createProfileService({ auth, db, verifyPassword, now = () => new
     return { changed: true };
   }
 
-  return { getProfile, updateProfile, changePassword };
+  return { getProfile, updateProfile, changePassword, updateSettings, signOutEverywhere, exportData, deleteAccount };
 }
 
 function pick(data) {

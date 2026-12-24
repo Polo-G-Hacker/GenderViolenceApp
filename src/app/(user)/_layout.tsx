@@ -6,7 +6,7 @@ export const unstable_settings = {
 
 /**
  * Everything only a signed-in USER (role "user") can open:
- * the tabs (Home, Chat, Profile) and user-only pages (Privacy and anonymity, Blocked users).
+ * the tabs (Home, Chat, Profile) and user-only pages (Privacy and security, Blocked users).
  * Pages shared with admins (Edit profile, Help...) are in src/app/(account)/.
  */
 export default function UserLayout() {

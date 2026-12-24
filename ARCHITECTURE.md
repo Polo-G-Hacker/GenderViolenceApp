@@ -159,8 +159,8 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `(user)/(tabs)/index.tsx` | `/` | Home tab — temporary dashboard | **to do: home feed** |
 | `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab — "coming soon" | **to do: private chat** |
 | `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done (counts and posts: **to do**) |
-| `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and anonymity — "coming soon" | **to do** |
-| `(user)/blocked-users.tsx` | `/blocked-users` | Blocked users — "coming soon" | **to do** |
+| `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and security: area (change / update from location), who can message me, show my area, change password, sign out on all devices, download my data, delete my account (password pop-up) | done |
+| `(user)/blocked-users.tsx` | `/blocked-users` | Blocked users: list, Unblock pop-up, empty state. People are blocked from chat/posts with `blockUser()` | done |
 | **`(admin)/`** | | **Admin area** | |
 | `(admin)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` | done |
 | `(admin)/(tabs)/_layout.tsx` | — | **Admin tab bar**: Home · Users · Posts · Profile · Logs | done |
@@ -176,7 +176,7 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `(account)/edit-profile.tsx` | `/edit-profile` | Change name, phone, city, neighbourhood (`PATCH /me`). Email is read-only | done |
 | `(account)/change-password.tsx` | `/change-password` | Current + new password (`POST /me/password`); then signs out everywhere | done |
 | `(account)/help.tsx` | `/help` | Emergency numbers 117 / 118 / 119 (tap to call), support email | done |
-| `(account)/notifications.tsx` | `/notifications` | Notification preferences — "coming soon" | **to do** |
+| `(account)/notifications.tsx` | `/notifications` | Notification choices (saved now; phone alerts follow them once push notifications exist) | done |
 
 **Why are Edit profile and Help outside `(tabs)`?** A screen inside `(tabs)/` gets the tab bar. Pages like Edit profile open **on top** of the tabs, like a new page, and Back returns to the tab.
 
@@ -195,6 +195,8 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `auth-header.tsx` | Back button + optional "Private & encrypted" badge | sign-up, verify-otp, legal pages |
 | `page-header.tsx` | Back button + page title | edit profile, help, change password, coming-soon pages |
 | `menu-list.tsx` | Card of rows (icon, label, chevron); options `danger` (red), `highlight`, `action`, `badge` ("Soon") | both profiles, help, legal |
+| `settings-list.tsx` | `SettingsSection` (grey title + card + note) and `SettingRow` (switch, value, "Change" link or chevron) | privacy and security, notifications |
+| `ui/dialog.tsx` | `ConfirmDialog` (icon, title, message, optional field, Cancel + confirm) and `ChoiceDialog` (pick one option). Used instead of `Alert` because Alert can't hold a password field and doesn't work on web | privacy and security, notifications, blocked users |
 | `tab-bar.tsx` | `useTabBarOptions()` and `tabIcon()`: the shared look of both tab bars (colours, height, safe area) | both `(tabs)/_layout.tsx` |
 | `coming-soon.tsx` | **Temporary** "coming soon" page. Replace the screen file using it when you build the real feature | placeholders |
 | `dashboard-placeholder.tsx` | **Temporary** home with greeting, area and feature cards | user Home, admin Home |
@@ -206,9 +208,10 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 
 | File | What it does |
 |---|---|
-| `api-client.ts` | **The only file that calls the backend.** `getJson`, `postJson`, `patchJson`. With `{ auth: true }` it attaches the signed-in user's token. Handles timeouts and "no connection", and turns backend errors into an `ApiError` (`code`, `message`, `fields` for field errors). Reads the backend address from `EXPO_PUBLIC_API_URL` |
+| `api-client.ts` | **The only file that calls the backend.** `getJson`, `postJson`, `patchJson`, `deleteJson`. With `{ auth: true }` it attaches the signed-in user's token. Handles timeouts and "no connection", and turns backend errors into an `ApiError` (`code`, `message`, `fields` for field errors). Reads the backend address from `EXPO_PUBLIC_API_URL` |
 | `auth-service.ts` | `signUp`, `verifyOtp`, `resendOtp`, `signIn` (backend check, then Firebase session), `signOut` |
-| `profile-service.ts` | `getMyProfile`, `updateMyProfile`, `changeMyPassword` (all through `/me`), and display helpers `initials`, `memberSince`, `formatPhone` |
+| `profile-service.ts` | `getMyProfile` (with `settings`), `updateMyProfile`, `changeMyPassword`, `updateMySettings`, `signOutEverywhere`, `exportMyData`, `deleteMyAccount` (all through `/me`), and display helpers `initials`, `memberSince`, `formatPhone` |
+| `block-service.ts` | `listBlockedUsers`, `blockUser(uid)`, `unblockUser(uid)` (through `/me/blocks`) and `blockedOn()` ("12 Dec 2026") |
 | `location-service.ts` | "Use my current location": GPS once, **on the phone**, to find the city and neighbourhood names. The position is never stored or sent |
 
 ### 5.4 `src/providers/`, `src/lib/`, `src/hooks/`, `src/utils/`, `src/types/`
@@ -217,6 +220,7 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 |---|---|
 | `providers/auth-provider.tsx` | Follows Firebase's sign-in state and shares `{ user, role, loading }` with the whole app through `useAuth()`. The role comes from the token's custom claim (set by `npm run set-role`) |
 | `lib/firebase.ts` | Starts Firebase **once**: `auth` (with the session saved on the phone) and `db` (Firestore) |
+| `hooks/use-settings.ts` | `useSettings()`: loads the profile and settings, `save(change)` moves the switch at once and puts it back if saving fails |
 | `hooks/use-countdown.ts` | `useCountdown(seconds)` and `formatSeconds()`: the "Resend in 01:40" timer |
 | `utils/validation.ts` | Pure functions that return an error message or `undefined`: email, Cameroon phone (`normalizeCameroonPhone`), name, passwords. **The backend repeats the same rules** in `backend/src/validation.js` |
 | `types/firebase-auth-rn.d.ts` | Tells TypeScript that Firebase's React Native function `getReactNativePersistence` exists |
@@ -263,6 +267,7 @@ backend/
 | `src/config.js` | Reads `.env` once and stops with a clear message if a setting is missing. Also holds the OTP rules (10 minutes, 100 s resend, 5 tries) |
 | `src/firebase.js` | Connects with the **service account key** (secret, kept outside the repo). Exports `auth` and `db` |
 | `src/errors.js` | `HttpError(status, code, message, details)`: an error the app can show, e.g. `409 PHONE_IN_USE` |
+| `src/settings.js` | `DEFAULT_SETTINGS` (privacy and notification choices), `mergeSettings`, `validateSettingsUpdate`. **Chat, profile and notification code must read these choices** |
 | `src/validation.js` | Checks sign-up, sign-in, OTP, profile and password-change data. **Never trust the app**: anyone can call the API directly |
 
 ### 6.2 `src/routes/` — the URLs
@@ -272,7 +277,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | File | Routes |
 |---|---|
 | `auth-routes.js` | `POST /auth/sign-up`, `POST /auth/verify-otp`, `POST /auth/resend-otp`, `POST /auth/sign-in` (public: no sign-in needed) |
-| `me-routes.js` | `GET /me`, `PATCH /me`, `POST /me/password` (all behind `requireAuth`) |
+| `me-routes.js` | `GET /me`, `PATCH /me`, `PATCH /me/settings`, `POST /me/password`, `POST /me/sign-out-everywhere`, `GET /me/export`, `POST /me/delete-account`, `GET/POST /me/blocks`, `DELETE /me/blocks/:uid` (all behind `requireAuth`) |
 
 ### 6.3 `src/middleware/`
 
@@ -287,7 +292,8 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `account-service.js` | **Sign-up** (unique email and phone, Firebase account + `users/{uid}` profile, sends the code), **verify** the email, **resend** the code, **sign-in** (password check, refuses unverified or deactivated accounts, returns a Firebase custom token) |
 | `otp-service.js` | Random 6-digit codes, stored **hashed** in `otpCodes/{uid}`, 10-minute expiry, 5 tries, resend delay, deleted after use |
 | `password-service.js` | Checks an email + password with Firebase's REST API (the admin SDK can't check passwords) |
-| `profile-service.js` | Read and update **your own** profile (name, phone, area — never email or role), and **change password** (checks the current one, then ends all sessions) |
+| `profile-service.js` | Read and update **your own** profile (name, phone, area — never email or role), **settings**, **change password** (checks the current one, then ends all sessions), **sign out everywhere**, **export my data**, **delete my account** (password checked; deletes codes, blocks, profile and sign-in account; leaves only an anonymous `account.deleted` log) |
+| `block-service.js` | Blocked users in `blocks/{blockerUid}_{blockedUid}`; `list` (short names like "Paul E."), `block`, `unblock`, `isBlocked(a, b)` for chat/posts, `removeAllFor(uid)` |
 | `role-service.js` | Sets the `admin` / `user` role (Firebase custom claim + `users/{uid}.role`) and writes an `auditLogs` entry |
 | `email-service.js` | Sends emails through Brevo |
 
@@ -303,6 +309,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `test/auth.test.js` | Sign-up, OTP verification, resend, HTTP errors |
 | `test/sign-in.test.js` | Sign-in rules and roles |
 | `test/profile.test.js` | Protected routes (401), profile read/update, change password |
+| `test/privacy.test.js` | Settings, blocked users, data export, sign out everywhere, delete account |
 | `test/otp-email.test.js` | Email content: no code in the subject, names escaped |
 
 ### 6.6 Backend commands (run inside `backend/`)
