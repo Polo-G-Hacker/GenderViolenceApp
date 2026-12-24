@@ -95,9 +95,15 @@ export default function NotificationsScreen() {
 
         <SettingsSection title="Email">
           <SettingRow
+            label="New sign-in alerts"
+            description="Email me when my account signs in on a new phone"
+            switchValue={settings.signInAlerts}
+            onSwitch={(next) => save({ signInAlerts: next })}
+          />
+          <SettingRow
             icon="lock-closed-outline"
             label="Security emails"
-            description="Verification codes and sign-in alerts are always sent."
+            description="Verification codes are always sent."
             value="Always on"
           />
         </SettingsSection>

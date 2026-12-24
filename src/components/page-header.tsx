@@ -16,7 +16,7 @@ export function PageHeader({ title }: { title: string }) {
         style={({ pressed }) => [styles.back, pressed && styles.backPressed]}>
         <Ionicons name="arrow-back" size={20} color={Brand.text} />
       </Pressable>
-      <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
+      <Text style={styles.title} accessibilityRole="header" numberOfLines={2}>
         {title}
       </Text>
     </View>

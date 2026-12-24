@@ -1,5 +1,7 @@
 import { Stack } from 'expo-router';
 
+import { STACK_OPTIONS } from '@/constants/navigation';
+
 export const unstable_settings = {
   anchor: '(tabs)',
 };
@@ -10,5 +12,5 @@ export const unstable_settings = {
  * Pages shared with admins (Edit profile, Help...) are in src/app/(account)/.
  */
 export default function UserLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <Stack screenOptions={STACK_OPTIONS} />;
 }

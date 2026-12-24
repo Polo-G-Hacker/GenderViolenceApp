@@ -39,6 +39,10 @@ type SettingRowProps = {
   icon?: IconName;
   /** Red icon and label, e.g. "Delete my account". */
   danger?: boolean;
+  /** Red icon only, on a pink square, e.g. the area pin. */
+  highlight?: boolean;
+  /** Small grey pill on the right, e.g. "This device". */
+  badge?: string;
   /** Grey text on the right, e.g. "Everyone", "Always on". */
   value?: string;
   /** Red text on the right instead of the chevron, e.g. "Change". */
@@ -56,6 +60,8 @@ export function SettingRow({
   description,
   icon,
   danger,
+  highlight,
+  badge,
   value,
   actionLabel,
   switchValue,
@@ -67,8 +73,8 @@ export function SettingRow({
   const content = (
     <>
       {icon && (
-        <View style={[styles.iconBox, danger || icon === 'location' ? styles.iconBoxRed : styles.iconBoxGrey]}>
-          <Ionicons name={icon} size={20} color={danger || icon === 'location' ? Brand.primary : Brand.textMuted} />
+        <View style={[styles.iconBox, danger || highlight ? styles.iconBoxRed : styles.iconBoxGrey]}>
+          <Ionicons name={icon} size={20} color={danger || highlight ? Brand.primary : Brand.textMuted} />
         </View>
       )}
       <View style={styles.texts}>
@@ -76,6 +82,7 @@ export function SettingRow({
         {!!description && <Text style={styles.description}>{description}</Text>}
       </View>
       {!!value && <Text style={styles.value}>{value}</Text>}
+      {!!badge && <Text style={styles.badge}>{badge}</Text>}
       {isSwitch && (
         <Switch
           value={switchValue}
@@ -130,5 +137,14 @@ const styles = StyleSheet.create({
   labelDanger: { color: Brand.primary },
   description: { ...Type.bodySm, color: Brand.textMuted },
   value: { ...Type.bodySm, color: Brand.textMuted },
+  badge: {
+    ...Type.labelSm,
+    color: Brand.textMuted,
+    backgroundColor: Brand.surfaceSubtle,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
   action: { ...Type.labelMd, color: Brand.primary },
 });

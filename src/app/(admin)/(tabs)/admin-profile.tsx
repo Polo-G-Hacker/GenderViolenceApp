@@ -96,10 +96,10 @@ export default function AdminProfileTab() {
               icon: 'shield-checkmark-outline',
               label: 'Two-factor authentication',
               highlight: true,
-              badge: 'Soon',
+              badge: 'On',
               onPress: () => router.push('/two-factor'),
             },
-            { icon: 'notifications-outline', label: 'Notification preferences', onPress: () => router.push('/notifications') },
+            { icon: 'notifications-outline', label: 'Notification preferences', onPress: () => router.push('/admin-notifications') },
             { icon: 'time-outline', label: 'My recent actions', onPress: () => router.push('/my-actions') },
           ]}
         />

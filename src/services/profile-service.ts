@@ -2,12 +2,27 @@
  * The signed-in user's own account, through the backend (/me routes, see backend/src/routes/me-routes.js).
  * Writes go through the backend because the Firestore rules don't let the app write profiles.
  */
+import { signInWithCustomToken } from 'firebase/auth';
+
+import { auth } from '@/lib/firebase';
 import { getJson, patchJson, postJson } from '@/services/api-client';
 
 /** Privacy and notification choices. Same shape as DEFAULT_SETTINGS in backend/src/settings.js. */
 export type Settings = {
   whoCanMessage: 'everyone' | 'nobody';
   showAreaOnProfile: boolean;
+  /** Email me when my account signs in on a new phone. */
+  signInAlerts: boolean;
+  /** Only admins can change these. */
+  adminNotifications: {
+    newReports: boolean;
+    repeatedReports: boolean;
+    kidnappingAlerts: boolean;
+    teamActions: boolean;
+    monthlyReport: boolean;
+    deliveryMethod: 'push_and_email' | 'push' | 'email';
+    dailySummary: boolean;
+  };
   notifications: {
     areaAlerts: boolean;
     nearbyPosts: boolean;
@@ -25,6 +40,8 @@ export type Settings = {
 export type SettingsChange = {
   whoCanMessage?: Settings['whoCanMessage'];
   showAreaOnProfile?: boolean;
+  signInAlerts?: boolean;
+  adminNotifications?: Partial<Settings['adminNotifications']>;
   notifications?: Partial<Omit<Settings['notifications'], 'quietHours'>> & {
     quietHours?: Partial<Settings['notifications']['quietHours']>;
   };
@@ -67,6 +84,19 @@ export function signOutEverywhere(): Promise<{ signedOut: true }> {
   return postJson('/me/sign-out-everywhere', {}, { auth: true });
 }
 
+/** Ends the account's other sessions; this phone gets a new session straight away. */
+export async function signOutOtherDevices(): Promise<void> {
+  const { token } = await postJson<{ token: string }>('/me/sign-out-other-devices', {}, { auth: true });
+  await signInWithCustomToken(auth, token);
+}
+
+export type SignInDevice = { deviceId: string; deviceName: string; lastSignInAt: string | null };
+
+/** "Recent sign-ins": the phones this account used, most recent first. */
+export function listMyDevices(): Promise<SignInDevice[]> {
+  return getJson<SignInDevice[]>('/me/devices', { auth: true });
+}
+
 /** Everything SafeVoice keeps about the user, for "Download my data". */
 export function exportMyData(): Promise<Record<string, unknown>> {
   return getJson('/me/export', { auth: true });
@@ -83,6 +113,24 @@ export function initials(fullName: string) {
   if (words.length === 0) return '?';
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
+/** "Today, 09:12", "Yesterday, 18:40" or "20 Dec, 08:05" */
+export function whenShort(iso: string | null) {
+  if (!iso) return '';
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const day = dayLabel(date);
+  return `${day === 'Today' || day === 'Yesterday' ? day : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`;
+}
+
+/** "Today", "Yesterday" or "20 December 2026" */
+export function dayLabel(date: Date) {
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(new Date()) - startOf(date)) / 86_400_000);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 /** "2026-03-14T..." -> "March 2026" */

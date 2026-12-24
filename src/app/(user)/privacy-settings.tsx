@@ -121,6 +121,7 @@ export default function PrivacySettingsScreen() {
             <SettingsSection title="Your area" note="Only your area is shown on your posts, never your exact address.">
               <SettingRow
                 icon="location"
+                highlight
                 label={area || 'No area chosen'}
                 actionLabel="Change"
                 onPress={() => router.push('/edit-profile')}

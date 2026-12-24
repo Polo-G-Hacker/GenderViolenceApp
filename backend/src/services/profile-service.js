@@ -12,8 +12,9 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  * @param deps.verifyPassword (email, password) => Promise<{ uid }>, from services/password-service.js.
  *        Needed for changePassword and deleteAccount.
  * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
+ * @param deps.devices the device service (services/device-service.js): sign-in history.
  */
-export function createProfileService({ auth, db, verifyPassword, blocks, now = () => new Date() }) {
+export function createProfileService({ auth, db, verifyPassword, blocks, devices, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function getProfile(uid) {
@@ -23,8 +24,8 @@ export function createProfileService({ auth, db, verifyPassword, blocks, now = (
   }
 
   /** Privacy and notification choices (see src/settings.js). Returns the full settings. */
-  async function updateSettings(uid, body) {
-    const change = validateSettingsUpdate(body);
+  async function updateSettings(uid, body, { isAdmin = false } = {}) {
+    const change = validateSettingsUpdate(body, { isAdmin });
     const snapshot = await users.doc(uid).get();
     const settings = mergeSettings(snapshot.data()?.settings, change);
     await users.doc(uid).update({ settings, updatedAt: now() });
@@ -37,6 +38,17 @@ export function createProfileService({ auth, db, verifyPassword, blocks, now = (
     return { signedOut: true };
   }
 
+  /** Ends the account's other sessions, and gives this phone a fresh sign-in token. */
+  async function signOutOtherDevices(uid) {
+    await auth.revokeRefreshTokens(uid);
+    return { token: await auth.createCustomToken(uid) };
+  }
+
+  /** "Recent sign-ins": the phones this account used, most recent first. */
+  async function listDevices(uid) {
+    return devices ? devices.list(uid) : [];
+  }
+
   /** Everything SafeVoice keeps about the user, in one JSON document ("Download my data"). */
   async function exportData(uid) {
     const profile = await getProfile(uid);
@@ -46,6 +58,7 @@ export function createProfileService({ auth, db, verifyPassword, blocks, now = (
       account,
       settings,
       blockedUsers: blocks ? await blocks.list(uid) : [],
+      signInDevices: await listDevices(uid),
       // TODO(posts and chat teammates): add the user's posts, comments and messages here.
     };
   }
@@ -76,6 +89,7 @@ export function createProfileService({ auth, db, verifyPassword, blocks, now = (
     // TODO(posts and chat teammates): delete or anonymise the user's posts, comments and messages here.
     await db.collection('otpCodes').doc(uid).delete();
     if (blocks) await blocks.removeAllFor(uid);
+    if (devices) await devices.removeAllFor(uid);
     await users.doc(uid).delete();
     await auth.deleteUser(uid);
     await db.collection('auditLogs').add({ action: 'account.deleted', targetUid: uid, changedBy: 'the user', at: now() });
@@ -124,7 +138,17 @@ export function createProfileService({ auth, db, verifyPassword, blocks, now = (
     return { changed: true };
   }
 
-  return { getProfile, updateProfile, changePassword, updateSettings, signOutEverywhere, exportData, deleteAccount };
+  return {
+    getProfile,
+    updateProfile,
+    changePassword,
+    updateSettings,
+    signOutEverywhere,
+    signOutOtherDevices,
+    listDevices,
+    exportData,
+    deleteAccount,
+  };
 }
 
 function pick(data) {

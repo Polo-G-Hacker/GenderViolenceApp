@@ -36,3 +36,12 @@ describe('OTP email', () => {
     assert.match(buildOtpEmail({ ...base, logoUrl: 'https://example.com/logo.png' }).html, /<img src="https:\/\/example\.com\/logo\.png"/);
   });
 });
+
+describe('sign-in code email', () => {
+  it('says it is a sign-in code, and what to do if it was not you', () => {
+    const { subject, text } = buildOtpEmail({ ...base, purpose: 'sign-in' });
+    assert.equal(subject, 'Your SafeVoice sign-in code');
+    assert.match(text, /finish signing in/);
+    assert.match(text, /Change it now/);
+  });
+});

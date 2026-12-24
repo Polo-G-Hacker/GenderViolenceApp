@@ -5,6 +5,8 @@
  *   PATCH  /me/settings             -> change my privacy and notification choices
  *   POST   /me/password             -> change my password (then all my sessions end)
  *   POST   /me/sign-out-everywhere  -> end my sessions on every phone
+ *   POST   /me/sign-out-other-devices -> end my other sessions; this phone gets a new token
+ *   GET    /me/devices              -> phones I signed in on (Recent sign-ins)
  *   GET    /me/export               -> download my data
  *   POST   /me/delete-account       -> delete my account (password required)
  *   GET    /me/blocks               -> people I blocked
@@ -26,7 +28,7 @@ export function createMeRouter({ requireAuth, profiles, blocks }) {
   });
 
   router.patch('/settings', async (req, res) => {
-    res.json(await profiles.updateSettings(req.user.uid, req.body ?? {}));
+    res.json(await profiles.updateSettings(req.user.uid, req.body ?? {}, { isAdmin: req.user.role === 'admin' }));
   });
 
   router.post('/password', async (req, res) => {
@@ -35,6 +37,14 @@ export function createMeRouter({ requireAuth, profiles, blocks }) {
 
   router.post('/sign-out-everywhere', async (req, res) => {
     res.json(await profiles.signOutEverywhere(req.user.uid));
+  });
+
+  router.post('/sign-out-other-devices', async (req, res) => {
+    res.json(await profiles.signOutOtherDevices(req.user.uid));
+  });
+
+  router.get('/devices', async (req, res) => {
+    res.json(await profiles.listDevices(req.user.uid));
   });
 
   router.get('/export', async (req, res) => {

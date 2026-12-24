@@ -23,5 +23,14 @@ export function createAuthRouter(accounts) {
     res.json(await accounts.signIn(req.body ?? {}));
   });
 
+  // Admin two-factor sign-in: the emailed code, and "Resend".
+  router.post('/verify-sign-in', async (req, res) => {
+    res.json(await accounts.verifySignIn(req.body ?? {}));
+  });
+
+  router.post('/resend-sign-in-code', async (req, res) => {
+    res.json(await accounts.resendSignInCode(req.body ?? {}));
+  });
+
   return router;
 }

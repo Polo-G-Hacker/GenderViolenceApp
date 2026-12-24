@@ -150,8 +150,8 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `(auth)/_layout.tsx` | — | Stack; `anchor: 'welcome'` makes Welcome the first screen | done |
 | `(auth)/welcome.tsx` | `/welcome` | Welcome screen: illustration, Create account, Sign in | done |
 | `(auth)/sign-up.tsx` | `/sign-up` | Create your account (name, email, phone, area, password, terms) → sends the code | done |
-| `(auth)/verify-otp.tsx` | `/verify-otp` | Check your email: 6 boxes, resend countdown, Verify → Sign in | done |
-| `(auth)/sign-in.tsx` | `/sign-in` | Welcome back: email + password. Unverified account → sends a code and opens Verify | done |
+| `(auth)/verify-otp.tsx` | `/verify-otp` | Check your email: 6 boxes, resend countdown, Verify → Sign in. With `purpose=sign-in` it is the **admin two-factor step** ("Confirm it's you") | done |
+| `(auth)/sign-in.tsx` | `/sign-in` | Welcome back: email + password. Unverified account → sends a code and opens Verify. Admin → opens the two-factor code step | done |
 | `(auth)/forgot-password.tsx` | `/forgot-password` | Placeholder | **to do** |
 | **`(user)/`** | | **User area** | |
 | `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
@@ -169,8 +169,9 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `(admin)/(tabs)/manage-posts.tsx` | `/manage-posts` | Posts tab — "coming soon" | **to do: reported / removed posts** |
 | `(admin)/(tabs)/admin-profile.tsx` | `/admin-profile` | Admin Profile: details card, Edit profile, Change password, settings, Log out | done |
 | `(admin)/(tabs)/audit-logs.tsx` | `/audit-logs` | Logs tab — "coming soon" (data: Firestore `auditLogs`) | **to do** |
-| `(admin)/two-factor.tsx` | `/two-factor` | Two-factor authentication — "coming soon" | **to do** |
-| `(admin)/my-actions.tsx` | `/my-actions` | My recent actions — "coming soon" | **to do** |
+| `(admin)/two-factor.tsx` | `/two-factor` | Two-factor authentication (always on for admins): email method, sign-in alerts switch, recent sign-ins ("This device"), sign out of all other devices | done |
+| `(admin)/admin-notifications.tsx` | `/admin-notifications` | Admin notification preferences (moderation, team, reports, delivery). Saved now; used once reports/posts/push exist | done |
+| `(admin)/my-actions.tsx` | `/my-actions` | My recent actions: filters, this month's counts, actions by day, from `auditLogs`. Fills up when admin features call `audit.record()` | done |
 | **`(account)/`** | | **Shared pages (users and admins)** | |
 | `(account)/_layout.tsx` | — | Stack | done |
 | `(account)/edit-profile.tsx` | `/edit-profile` | Change name, phone, city, neighbourhood (`PATCH /me`). Email is read-only | done |
@@ -211,6 +212,8 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `api-client.ts` | **The only file that calls the backend.** `getJson`, `postJson`, `patchJson`, `deleteJson`. With `{ auth: true }` it attaches the signed-in user's token. Handles timeouts and "no connection", and turns backend errors into an `ApiError` (`code`, `message`, `fields` for field errors). Reads the backend address from `EXPO_PUBLIC_API_URL` |
 | `auth-service.ts` | `signUp`, `verifyOtp`, `resendOtp`, `signIn` (backend check, then Firebase session), `signOut` |
 | `profile-service.ts` | `getMyProfile` (with `settings`), `updateMyProfile`, `changeMyPassword`, `updateMySettings`, `signOutEverywhere`, `exportMyData`, `deleteMyAccount` (all through `/me`), and display helpers `initials`, `memberSince`, `formatPhone` |
+| `device-service.ts` | `getThisDevice()`: a random id made once per installation + the phone's model name, sent at sign-in for "Recent sign-ins" |
+| `admin-service.ts` | Admin-only calls: `getMyActions()` (`/admin/me/actions`). **Add Users, Posts and Logs calls here** |
 | `block-service.ts` | `listBlockedUsers`, `blockUser(uid)`, `unblockUser(uid)` (through `/me/blocks`) and `blockedOn()` ("12 Dec 2026") |
 | `location-service.ts` | "Use my current location": GPS once, **on the phone**, to find the city and neighbourhood names. The position is never stored or sent |
 
@@ -230,6 +233,7 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | File | What it holds |
 |---|---|
 | `theme.ts` | **Design tokens from Stitch**: `Brand` (colours), `Radius` (corners), `Spacing`, `AppFonts`, `Type` (text styles like `Type.bodyMd`), `Shadow`. Never type a colour like `'#C62828'` in a screen: use `Brand.primary`. Add new tokens; don't rename existing ones |
+| `navigation.ts` | `STACK_OPTIONS`, used by every `Stack`: no default header, and **no swipe-to-go-back** (going back is the screen's back button or Android's Back) |
 | `areas.ts` | Cities and neighbourhoods offered in the pickers. **Add more here** |
 | `legal.ts` | The text of the Terms of Use and Privacy Policy (draft to be reviewed) |
 | `firebase-config.ts` | Which Firebase project the app uses. These values are public by design; security comes from sign-in and `firestore.rules` |
@@ -276,8 +280,9 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 
 | File | Routes |
 |---|---|
-| `auth-routes.js` | `POST /auth/sign-up`, `POST /auth/verify-otp`, `POST /auth/resend-otp`, `POST /auth/sign-in` (public: no sign-in needed) |
-| `me-routes.js` | `GET /me`, `PATCH /me`, `PATCH /me/settings`, `POST /me/password`, `POST /me/sign-out-everywhere`, `GET /me/export`, `POST /me/delete-account`, `GET/POST /me/blocks`, `DELETE /me/blocks/:uid` (all behind `requireAuth`) |
+| `auth-routes.js` | `POST /auth/sign-up`, `POST /auth/verify-otp`, `POST /auth/resend-otp`, `POST /auth/sign-in`, and for admin two-factor `POST /auth/verify-sign-in`, `POST /auth/resend-sign-in-code` (public: no sign-in needed) |
+| `admin-routes.js` | `GET /admin/me/actions` (behind `requireAuth` + `requireAdmin`). **Add the admin Users, Posts and Logs routes here** |
+| `me-routes.js` | `GET /me`, `PATCH /me`, `PATCH /me/settings`, `POST /me/password`, `POST /me/sign-out-everywhere`, `POST /me/sign-out-other-devices`, `GET /me/devices`, `GET /me/export`, `POST /me/delete-account`, `GET/POST /me/blocks`, `DELETE /me/blocks/:uid` (all behind `requireAuth`) |
 
 ### 6.3 `src/middleware/`
 
@@ -290,18 +295,21 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | File | What it does |
 |---|---|
 | `account-service.js` | **Sign-up** (unique email and phone, Firebase account + `users/{uid}` profile, sends the code), **verify** the email, **resend** the code, **sign-in** (password check, refuses unverified or deactivated accounts, returns a Firebase custom token) |
-| `otp-service.js` | Random 6-digit codes, stored **hashed** in `otpCodes/{uid}`, 10-minute expiry, 5 tries, resend delay, deleted after use |
+| `otp-service.js` | Random 6-digit codes, stored **hashed** in `otpCodes/{uid}`, 10-minute expiry, 5 tries, resend delay, deleted after use. Two purposes: `verify` (sign-up) and `sign-in` (admin two-factor, which also needs the random **challenge** given after the right password) |
 | `password-service.js` | Checks an email + password with Firebase's REST API (the admin SDK can't check passwords) |
 | `profile-service.js` | Read and update **your own** profile (name, phone, area — never email or role), **settings**, **change password** (checks the current one, then ends all sessions), **sign out everywhere**, **export my data**, **delete my account** (password checked; deletes codes, blocks, profile and sign-in account; leaves only an anonymous `account.deleted` log) |
 | `block-service.js` | Blocked users in `blocks/{blockerUid}_{blockedUid}`; `list` (short names like "Paul E."), `block`, `unblock`, `isBlocked(a, b)` for chat/posts, `removeAllFor(uid)` |
 | `role-service.js` | Sets the `admin` / `user` role (Firebase custom claim + `users/{uid}.role`) and writes an `auditLogs` entry |
-| `email-service.js` | Sends emails through Brevo |
+| `email-service.js` | Sends emails through Brevo: `sendOtpEmail` (sign-up or sign-in code) and `sendSignInAlertEmail` |
+| `device-service.js` | Phones used to sign in, in `signInDevices/{uid}_{deviceId}`. Emails a warning on a **new** phone (not the very first one, and only if sign-in alerts are on) |
+| `audit-service.js` | The admin audit log. **Every admin action must call `audit.record({ actorUid, action, targetId, summary })`**; `listForActor()` gives "My recent actions" |
 
 ### 6.5 `src/emails/`, `scripts/`, `test/`
 
 | File | What it does |
 |---|---|
-| `emails/otp-email.js` | Subject, HTML and plain text of the code email (Stitch design). No code in the subject (lock-screen privacy); user names are escaped |
+| `emails/otp-email.js` | Subject, HTML and plain text of the code email (Stitch design), for sign-up or admin sign-in. No code in the subject (lock-screen privacy); user names are escaped |
+| `emails/sign-in-alert-email.js` | "New sign-in to your SafeVoice account" email (device and Cameroon time) |
 | `scripts/set-role.js` | `npm run set-role -- someone@example.com admin` (or `user`) |
 | `scripts/check-firebase.js` | `npm run check-firebase`: can the backend reach Firestore and Authentication? |
 | `scripts/send-test-email.js` | `npm run test-email -- you@example.com "Your Name"`: preview the code email |
@@ -310,6 +318,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `test/sign-in.test.js` | Sign-in rules and roles |
 | `test/profile.test.js` | Protected routes (401), profile read/update, change password |
 | `test/privacy.test.js` | Settings, blocked users, data export, sign out everywhere, delete account |
+| `test/admin-security.test.js` | Admin two-factor sign-in, devices and alerts, sign out other devices, admin settings, my recent actions |
 | `test/otp-email.test.js` | Email content: no code in the subject, names escaped |
 
 ### 6.6 Backend commands (run inside `backend/`)

@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
+import { STACK_OPTIONS } from '@/constants/navigation';
 import { AuthProvider, useAuth } from '@/providers/auth-provider';
 
 SplashScreen.preventAutoHideAsync();
@@ -57,7 +58,7 @@ function RootNavigator() {
   const isAdmin = !!user && role === 'admin';
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={STACK_OPTIONS}>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>

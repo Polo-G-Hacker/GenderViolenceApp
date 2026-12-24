@@ -1,7 +1,7 @@
 /**
  * Loads the user's profile and settings, and saves one change at a time.
  * A switch moves at once; if saving fails, it goes back and `error` explains why.
- * Used by Privacy and security, and Notifications.
+ * Used by Privacy and security, Notifications, and the admin Two-factor and Notification preferences.
  */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
@@ -23,6 +23,7 @@ function applyChange(settings: Settings, change: SettingsChange): Settings {
       ...change.notifications,
       quietHours: { ...settings.notifications.quietHours, ...change.notifications?.quietHours },
     },
+    adminNotifications: { ...settings.adminNotifications, ...change.adminNotifications },
   };
 }
 
