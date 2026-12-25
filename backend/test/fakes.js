@@ -20,6 +20,11 @@ export function createFakeDb() {
       async set(data) {
         store.set(key, { ...data });
       },
+      /** Like set(), but refuses to replace a document (Firestore error code 6). */
+      async create(data) {
+        if (store.has(key)) throw Object.assign(new Error(`${key} already exists`), { code: 6 });
+        store.set(key, { ...data });
+      },
       async update(changes) {
         if (!store.has(key)) throw new Error(`No document ${key}`);
         const before = store.get(key);

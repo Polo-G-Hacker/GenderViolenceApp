@@ -13,9 +13,9 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  *        Needed for changePassword and deleteAccount.
  * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
  * @param deps.devices the device service (services/device-service.js): sign-in history.
- * @param deps.posts, deps.comments the posts and comments services. Needed for exportData and deleteAccount.
+ * @param deps.posts, deps.comments, deps.reports what the user shared. Needed for exportData and deleteAccount.
  */
-export function createProfileService({ auth, db, verifyPassword, blocks, devices, posts, comments, now = () => new Date() }) {
+export function createProfileService({ auth, db, verifyPassword, blocks, devices, posts, comments, reports, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function getProfile(uid) {
@@ -62,6 +62,7 @@ export function createProfileService({ auth, db, verifyPassword, blocks, devices
       signInDevices: await listDevices(uid),
       posts: posts ? await posts.listMine(uid) : [],
       comments: comments ? await comments.exportFor(uid) : [],
+      reports: reports ? await reports.exportFor(uid) : [],
       // TODO(chat): add the user's messages here.
     };
   }
@@ -92,6 +93,7 @@ export function createProfileService({ auth, db, verifyPassword, blocks, devices
     // TODO(chat): delete or anonymise the user's messages here.
     if (posts) await posts.removeAllFor(uid);
     if (comments) await comments.removeAllFor(uid);
+    if (reports) await reports.anonymiseFor(uid);
     await db.collection('otpCodes').doc(uid).delete();
     if (blocks) await blocks.removeAllFor(uid);
     if (devices) await devices.removeAllFor(uid);

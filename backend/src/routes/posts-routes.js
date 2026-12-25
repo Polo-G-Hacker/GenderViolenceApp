@@ -9,10 +9,11 @@
  *   GET    /posts/:id/comments             -> comments, oldest first
  *   POST   /posts/:id/comments             -> add a comment { text }
  *   DELETE /posts/:id/comments/:commentId  -> delete my comment
+ *   POST   /posts/:id/reports              -> report a post { reason, details }
  */
 import { Router } from 'express';
 
-export function createPostsRouter({ requireAuth, posts, comments }) {
+export function createPostsRouter({ requireAuth, posts, comments, reports }) {
   const router = Router();
   router.use(requireAuth);
 
@@ -52,6 +53,12 @@ export function createPostsRouter({ requireAuth, posts, comments }) {
 
     router.delete('/:id/comments/:commentId', async (req, res) => {
       res.json(await comments.remove(req.user.uid, req.params.id, req.params.commentId));
+    });
+  }
+
+  if (reports) {
+    router.post('/:id/reports', async (req, res) => {
+      res.status(201).json(await reports.add(req.user.uid, req.params.id, req.body ?? {}));
     });
   }
 

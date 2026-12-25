@@ -18,8 +18,9 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.audit        the admin audit log (services/audit-service.js)
  * @param deps.posts        community posts (services/posts-service.js)
  * @param deps.comments     comments under posts (services/comments-service.js)
+ * @param deps.reports      reported posts (services/reports-service.js)
  */
-export function createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments }) {
+export function createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
@@ -27,7 +28,7 @@ export function createApp({ accounts, profiles, requireAuth, blocks, audit, post
   app.get('/health', (req, res) => res.json({ ok: true }));
   app.use('/auth', createAuthRouter(accounts));
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
-  if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments }));
+  if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports }));
   if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));
 
   app.use((req, res) => {

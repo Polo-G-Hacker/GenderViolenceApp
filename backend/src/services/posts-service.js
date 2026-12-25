@@ -16,7 +16,8 @@ const MAX_BATCHES = 6;
 /** @param deps.blocks the block service: people who blocked each other don't see each other's posts */
 export function createPostsService({ db, blocks, now = () => new Date() }) {
   const posts = db.collection('posts');
-  const comments = db.collection('comments');
+  /** What belongs to a post, and goes away with it. */
+  const attached = [db.collection('comments'), db.collection('reports')];
 
   async function create(uid, body) {
     const input = validateNewPost(body, now());
@@ -99,7 +100,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
   async function remove(uid, id) {
     const post = (await findOwn(uid, id)).data();
     if (post.reportCount > 0) await posts.doc(id).update({ status: 'deleted', deletedAt: now() });
-    else await deleteWithComments(id);
+    else await deleteForGood(id);
     return { deleted: true };
   }
 
@@ -108,17 +109,19 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     for (;;) {
       const { docs } = await posts.where('authorUid', '==', uid).limit(200).get();
       if (docs.length === 0) return;
-      await Promise.all(docs.map((doc) => deleteWithComments(doc.id)));
+      await Promise.all(docs.map((doc) => deleteForGood(doc.id)));
     }
   }
 
   /** Post first, so nobody can add a comment while the old ones are being deleted. */
-  async function deleteWithComments(id) {
+  async function deleteForGood(id) {
     await posts.doc(id).delete();
-    for (;;) {
-      const { docs } = await comments.where('postId', '==', id).limit(200).get();
-      if (docs.length === 0) return;
-      await Promise.all(docs.map((doc) => comments.doc(doc.id).delete()));
+    for (const collection of attached) {
+      let docs;
+      do {
+        ({ docs } = await collection.where('postId', '==', id).limit(200).get());
+        await Promise.all(docs.map((doc) => collection.doc(doc.id).delete()));
+      } while (docs.length > 0);
     }
   }
 

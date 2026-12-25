@@ -188,6 +188,22 @@ export function validateNewComment(body) {
   return { text: value };
 }
 
+/** Reasons of the "Report post" pop-up. The app shows the labels. */
+export const REPORT_REASONS = ['false_information', 'personal_details', 'harassment', 'graphic', 'spam', 'other'];
+
+/** `details` is optional, except for the reason "other". */
+export function validateNewReport(body) {
+  const fields = {};
+  if (!REPORT_REASONS.includes(body.reason)) fields.reason = 'Choose a reason.';
+  const details = text(body.details);
+  if (details.length > 300) fields.details = 'Use up to 300 characters.';
+  else if (body.reason === 'other' && details.length < 3) fields.details = 'Tell us what is wrong.';
+  if (Object.keys(fields).length > 0) {
+    throw new HttpError(400, 'VALIDATION', Object.values(fields)[0], { fields });
+  }
+  return { reason: body.reason, details };
+}
+
 /** Filters of the feed, from the address: ?city= &neighbourhood= &category= &limit= &cursor= */
 export function validatePostFilters(query) {
   const category = text(query.category);

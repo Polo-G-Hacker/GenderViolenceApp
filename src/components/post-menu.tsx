@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { BlockDialog } from '@/components/block-dialog';
+import { ReportDialog } from '@/components/report-dialog';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/dialog';
 import { ApiError } from '@/services/api-client';
@@ -16,11 +17,11 @@ type Props = {
 };
 
 /**
- * The "..." menu of a post, with its pop-ups: edit and delete for my posts, block for others.
- * TODO: "Chat privately" and "Report post" (Stitch) come with the chat and reporting features.
+ * The "..." menu of a post, with its pop-ups: edit and delete for my posts, report and block for others.
+ * TODO: "Chat privately" (Stitch) comes with the chat.
  */
 export function PostMenu({ post, onClose, onGone }: Props) {
-  const [step, setStep] = useState<'menu' | 'delete' | 'block'>('menu');
+  const [step, setStep] = useState<'menu' | 'delete' | 'report' | 'block'>('menu');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -61,6 +62,7 @@ export function PostMenu({ post, onClose, onGone }: Props) {
         { icon: 'trash-outline', label: 'Delete post', danger: true, onPress: () => setStep('delete') },
       ]
     : [
+        { icon: 'flag-outline', label: 'Report post', danger: true, onPress: () => setStep('report') },
         {
           icon: 'ban-outline',
           label: `Block ${post?.author.displayName ?? ''}`,
@@ -83,6 +85,7 @@ export function PostMenu({ post, onClose, onGone }: Props) {
         onConfirm={remove}
         onCancel={close}
       />
+      <ReportDialog post={step === 'report' ? post : null} onClose={close} onBlock={() => setStep('block')} />
       <BlockDialog person={post && step === 'block' ? post.author : null} onCancel={close} onBlocked={gone} />
     </>
   );
