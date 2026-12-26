@@ -1,7 +1,8 @@
 /**
  * Community posts. All of them need a valid sign-in (requireAuth).
- *   GET    /posts        -> the feed, newest first. Optional: ?city= &neighbourhood= &category= &limit= &cursor=
+ *   GET    /posts        -> the feed, newest first. Optional: ?q= (search) &city= &neighbourhood= &category= &limit= &cursor=
  *   GET    /posts/mine   -> my own posts
+ *   GET    /posts/top    -> the most commented posts of the week. Optional: ?city=
  *   GET    /posts/:id    -> one post
  *   POST   /posts        -> share a post
  *   PATCH  /posts/:id    -> edit my post
@@ -21,7 +22,11 @@ export function createPostsRouter({ requireAuth, posts, comments, reports }) {
     res.json(await posts.list(req.user.uid, req.query));
   });
 
-  // Before '/:id', or "mine" would be read as a post id.
+  // "top" and "mine" come before '/:id', or they would be read as post ids.
+  router.get('/top', async (req, res) => {
+    res.json(await posts.listTop(req.user.uid, req.query));
+  });
+
   router.get('/mine', async (req, res) => {
     res.json(await posts.listMine(req.user.uid));
   });

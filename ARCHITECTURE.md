@@ -156,10 +156,11 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | **`(user)/`** | | **User area** | |
 | `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
 | `(user)/(tabs)/_layout.tsx` | — | **User tab bar**: Home · Chat · Profile | done |
-| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, report / block others) | done (search, notifications bell, top posts: **to do**) |
+| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, report / block others) | done (notifications bell: **to do**) |
 | `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab — "coming soon" | **to do: private chat** |
 | `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done (counts and posts: **to do**) |
 | `(user)/new-post.tsx` | `/new-post` | Share information: category, title, text, area, date, sensitive. With `?id=` it edits that post | done (photos, video, audio: **to do**) |
+| `(user)/search.tsx` | `/search` | Search posts by word or place, in all of Cameroon | done |
 | `(user)/post/[id].tsx` | `/post/<id>` | One post with its comments: read, write, delete mine, block others | done |
 | `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and security: area (change / update from location), who can message me, show my area, change password, sign out on all devices, download my data, delete my account (password pop-up) | done |
 | `(user)/blocked-users.tsx` | `/blocked-users` | Blocked users: list, Unblock pop-up, empty state. People are blocked from chat/posts with `blockUser()` | done |
@@ -197,7 +198,8 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `ui/chip.tsx` | Round choice, red when selected | Home, new post |
 | `ui/action-sheet.tsx` | Menu that slides up from the bottom, with Cancel | Home (post menu) |
 | `post-card.tsx` | One post; `full` shows the whole text | Home, post page |
-| `post-menu.tsx` | The "..." menu of a post with its pop-ups (edit, delete, report, block) | Home, post page |
+| `top-posts.tsx` | "Top posts near you" row | Home |
+| `post-menu.tsx` | The "..." menu of a post with its pop-ups (edit, delete, report, block) | Home, post page, search |
 | `comment-row.tsx` | One comment | post page |
 | `report-dialog.tsx` | "Report this post?" pop-up: reason, details, then thank you | post menu |
 | `block-dialog.tsx` | "Block Paul E.?" pop-up | post menu, comments |
@@ -338,6 +340,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `test/profile.test.js` | Protected routes (401), profile read/update, change password |
 | `test/privacy.test.js` | Settings, blocked users, data export, sign out everywhere, delete account |
 | `test/posts.test.js` | Sharing, feed filters and pages, editing, deleting, blocked people, export and account deletion |
+| `test/posts-search.test.js` | Search, and "Top posts near you" (`GET /posts/top`: most commented of the last 7 days, never sensitive or reported posts) |
 | `test/comments.test.js` | Comments: reading, writing, deleting, counts, blocked people |
 | `test/reports.test.js` | Reporting a post: reasons, one per person, privacy of the reporter |
 | `test/admin-security.test.js` | Admin two-factor sign-in, devices and alerts, sign out other devices, admin settings, my recent actions |

@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { PostCard } from '@/components/post-card';
 import { PostMenu } from '@/components/post-menu';
 import { SafeVoiceLogo } from '@/components/safevoice-logo';
+import { TopPosts } from '@/components/top-posts';
 import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { ChoiceDialog } from '@/components/ui/dialog';
@@ -15,6 +16,7 @@ import { CITIES } from '@/constants/areas';
 import { POST_CATEGORIES, type PostCategory } from '@/constants/posts';
 import { Brand, Spacing, Type } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
+import { useTopPosts } from '@/hooks/use-top-posts';
 import type { FeedFilters, Post } from '@/services/posts-service';
 import { getMyProfile } from '@/services/profile-service';
 
@@ -41,6 +43,8 @@ export default function HomeTab() {
   const city = picked ?? home?.city ?? EVERYWHERE;
   const feed = useFeed(home === undefined ? null : filtersFor(chosen, city, home));
 
+  const top = useTopPosts(home === undefined || chosen !== 'all' ? null : city === EVERYWHERE ? '' : city);
+
   const near = chosen === 'near' && home;
   const areaLabel = near ? `${home.neighbourhood}, ${home.city}` : cityLabel(city);
   const cities = home?.city && !CITIES.includes(home.city) ? [home.city, ...CITIES] : CITIES;
@@ -51,6 +55,12 @@ export default function HomeTab() {
     setChoosingArea(false);
   }
 
+  /** When a post was deleted or its author blocked. */
+  function reload() {
+    feed.load();
+    top.load();
+  }
+
   function openPost(post: Post) {
     router.push({ pathname: '/post/[id]', params: { id: post.id } });
   }
@@ -59,7 +69,17 @@ export default function HomeTab() {
     <SafeAreaView style={styles.screen} edges={['top']}>
       <View style={styles.header}>
         <View style={styles.padded}>
-          <SafeVoiceLogo />
+          <View style={styles.topBar}>
+            <SafeVoiceLogo />
+            <Pressable
+              onPress={() => router.push('/search')}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Search posts"
+              style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}>
+              <Ionicons name="search-outline" size={24} color={Brand.text} />
+            </Pressable>
+          </View>
           <Pressable
             onPress={() => setChoosingArea(true)}
             hitSlop={8}
@@ -86,12 +106,19 @@ export default function HomeTab() {
         renderItem={({ item }) => <PostCard post={item} onMenu={setMenuPost} onOpen={openPost} />}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} colors={[Brand.primary]} tintColor={Brand.primary} />
+          <RefreshControl refreshing={feed.refreshing} onRefresh={() => { feed.refresh(); top.load(); }} colors={[Brand.primary]} tintColor={Brand.primary} />
         }
         onEndReached={feed.loadMore}
         onEndReachedThreshold={0.5}
         ListHeaderComponent={
           <View style={styles.listHeader}>
+            {top.posts.length > 0 && (
+              <TopPosts
+                title={city === home?.city ? 'Top posts near you' : `Top posts in ${city === EVERYWHERE ? 'Cameroon' : city}`}
+                posts={top.posts}
+                onOpen={openPost}
+              />
+            )}
             <Text style={styles.heading} accessibilityRole="header">
               Community feed
             </Text>
@@ -141,7 +168,7 @@ export default function HomeTab() {
         onCancel={() => setChoosingArea(false)}
       />
 
-      <PostMenu post={menuPost} onClose={() => setMenuPost(null)} onGone={feed.load} />
+      <PostMenu post={menuPost} onClose={() => setMenuPost(null)} onGone={reload} />
     </SafeAreaView>
   );
 }
@@ -162,6 +189,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.white },
   header: { borderBottomWidth: 1, borderBottomColor: Brand.border },
   padded: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, gap: 12 },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  iconButtonPressed: { backgroundColor: Brand.surfaceTint },
   area: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: Spacing.one },
   areaText: { ...Type.labelMd, color: Brand.text },
   chips: { paddingHorizontal: Spacing.four, paddingVertical: 12, gap: Spacing.two },

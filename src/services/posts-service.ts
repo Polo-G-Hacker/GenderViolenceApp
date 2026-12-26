@@ -26,7 +26,11 @@ export type PostInput = Pick<
   'title' | 'text' | 'category' | 'city' | 'neighbourhood' | 'happenedAt' | 'sensitive'
 >;
 
-export type FeedFilters = { city?: string; neighbourhood?: string; category?: PostCategory };
+/** `q`: words to search in the title, text and place. */
+export type FeedFilters = { q?: string; city?: string; neighbourhood?: string; category?: PostCategory };
+
+/** Longest search. Same limit as the backend. */
+export const SEARCH_MAX = 100;
 
 export type FeedPage = { posts: Post[]; nextCursor: string | null };
 
@@ -72,6 +76,13 @@ export async function listPosts(query: string, cursor?: string): Promise<FeedPag
   }
   for (const post of page.posts) commentCounts.delete(post.id); // the server's number is newer
   return page;
+}
+
+/** The most commented posts of the week in `city` ('' = all of Cameroon). */
+export async function listTopPosts(city: string): Promise<Post[]> {
+  const posts = await getJson<Post[]>(`/posts/top?${feedQuery({ city })}`, { auth: true });
+  for (const post of posts) commentCounts.delete(post.id); // the server's number is newer
+  return posts;
 }
 
 export function getPost(id: string): Promise<Post> {

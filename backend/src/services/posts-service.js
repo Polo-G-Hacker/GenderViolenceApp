@@ -13,6 +13,10 @@ import { shortName } from './block-service.js';
 const BATCH_SIZE = 50;
 const MAX_BATCHES = 6;
 
+/** "Top posts near you": how many, and from the last how many days. */
+const TOP_POSTS = 5;
+const TOP_DAYS = 7;
+
 /** @param deps.blocks the block service: people who blocked each other don't see each other's posts */
 export function createPostsService({ db, blocks, now = () => new Date() }) {
   const posts = db.collection('posts');
@@ -39,12 +43,14 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
    * A page can hold fewer posts than `limit` and still have a nextCursor: ask again with it.
    */
   async function list(uid, query) {
-    const { city, neighbourhood, category, limit, cursor } = validatePostFilters(query);
+    const { q, city, neighbourhood, category, limit, cursor } = validatePostFilters(query);
+    const words = plain(q).split(/\s+/).filter(Boolean);
     const matches = (post) =>
       post.status === 'published' &&
       (!category || post.category === category) &&
       (!city || sameText(post.city, city)) &&
-      (!neighbourhood || sameText(post.neighbourhood, neighbourhood));
+      (!neighbourhood || sameText(post.neighbourhood, neighbourhood)) &&
+      containsAll(post, words);
 
     let last = null;
     if (cursor) {
@@ -55,9 +61,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     const hiddenAuthors = new Map(); // authorUid -> are we blocked?
     const found = [];
     for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
-      let page = posts.orderBy('createdAt', 'desc');
-      if (last) page = page.startAfter(last);
-      const { docs } = await page.limit(BATCH_SIZE).get();
+      const docs = await newestAfter(last);
 
       for (const [index, doc] of docs.entries()) {
         last = doc;
@@ -72,6 +76,47 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
       if (docs.length < BATCH_SIZE) return { posts: await present(uid, found), nextCursor: null };
     }
     return { posts: await present(uid, found), nextCursor: last.id };
+  }
+
+  /**
+   * The most commented posts of the last days, in one city or everywhere.
+   * Sensitive and reported posts are never put forward: nobody checks posts before they are published.
+   */
+  async function listTop(uid, query) {
+    const { city } = validatePostFilters(query);
+    const since = now().getTime() - TOP_DAYS * 86_400_000;
+    const candidates = [];
+    let last = null;
+    for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
+      const docs = await newestAfter(last);
+      const recent = docs.filter((doc) => toDate(doc.data().createdAt).getTime() >= since);
+      candidates.push(...recent);
+      if (recent.length < BATCH_SIZE) break;
+      last = docs.at(-1);
+    }
+
+    const ranked = candidates
+      .filter((doc) => {
+        const post = doc.data();
+        const allowed = post.status === 'published' && !post.sensitive && post.reportCount === 0;
+        return allowed && post.commentCount > 0 && (!city || sameText(post.city, city));
+      })
+      .sort((a, b) => b.data().commentCount - a.data().commentCount); // equal counts stay newest first
+
+    const hiddenAuthors = new Map();
+    const top = [];
+    for (const doc of ranked) {
+      if (top.length === TOP_POSTS) break;
+      if (!(await isHidden(uid, doc.data().authorUid, hiddenAuthors))) top.push(doc);
+    }
+    return present(uid, top);
+  }
+
+  /** The next batch of posts, newest first, after the document `last` (null = from the start). */
+  async function newestAfter(last) {
+    let page = posts.orderBy('createdAt', 'desc');
+    if (last) page = page.startAfter(last);
+    return (await page.limit(BATCH_SIZE).get()).docs;
   }
 
   async function get(uid, id) {
@@ -168,7 +213,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     });
   }
 
-  return { create, list, get, listMine, update, remove, removeAllFor };
+  return { create, list, listTop, get, listMine, update, remove, removeAllFor };
 }
 
 /** Map of uid -> "Paul E.", for the authors of posts and comments. */
@@ -182,6 +227,16 @@ export async function authorNames(db, uids) {
 }
 
 const notFound = () => new HttpError(404, 'POST_NOT_FOUND', 'This post is no longer available.');
+
+/** "Yaoundé" -> "yaounde", so that searches don't depend on capitals and accents. */
+const plain = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Authors are left out on purpose: SafeVoice has no search for people. */
+function containsAll(post, words) {
+  if (words.length === 0) return true;
+  const content = plain([post.title, post.text, post.neighbourhood, post.city].join(' '));
+  return words.every((word) => content.includes(word));
+}
 
 const sameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 

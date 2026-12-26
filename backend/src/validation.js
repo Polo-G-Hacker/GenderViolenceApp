@@ -204,7 +204,7 @@ export function validateNewReport(body) {
   return { reason: body.reason, details };
 }
 
-/** Filters of the feed, from the address: ?city= &neighbourhood= &category= &limit= &cursor= */
+/** Filters of the feed, from the address: ?q= &city= &neighbourhood= &category= &limit= &cursor= */
 export function validatePostFilters(query) {
   const category = text(query.category);
   if (category && !POST_CATEGORIES.includes(category)) {
@@ -212,8 +212,11 @@ export function validatePostFilters(query) {
   }
   const cursor = text(query.cursor);
   if (cursor.includes('/')) throw new HttpError(400, 'BAD_CURSOR', 'Please refresh the feed.');
+  const q = text(query.q);
+  if (q.length > 100) throw new HttpError(400, 'VALIDATION', 'Search with up to 100 characters.');
   const limit = Number.parseInt(text(query.limit), 10) || 20;
   return {
+    q,
     city: text(query.city),
     neighbourhood: text(query.neighbourhood),
     category,

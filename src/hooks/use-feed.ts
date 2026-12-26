@@ -12,7 +12,7 @@ import {
 } from '@/services/posts-service';
 
 /** Coming back to the feed after this long reloads it. */
-const STALE_AFTER_MS = 5 * 60_000;
+export const STALE_AFTER_MS = 5 * 60_000;
 
 type Loaded = { query: string; posts: Post[]; nextCursor: string | null };
 
@@ -86,7 +86,7 @@ export function useFeed(filters: FeedFilters | null) {
   }, [query, nextCursor]);
 
   /** `posts` is null until the first page has arrived. */
-  return { posts: current?.posts ?? null, error, refreshing, loadingMore, load, refresh, loadMore };
+  return { posts: current?.posts ?? null, hasMore: !!nextCursor, error, refreshing, loadingMore, load, refresh, loadMore };
 }
 
 function messageOf(problem: unknown) {
