@@ -22,6 +22,7 @@ import { createPasswordVerifier } from './services/password-service.js';
 import { createPostsService } from './services/posts-service.js';
 import { createProfileService } from './services/profile-service.js';
 import { createReportsService } from './services/reports-service.js';
+import { createSavedPostsService } from './services/saved-posts-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
@@ -34,6 +35,7 @@ const notifications = createNotificationsService({ db, posts, blocks });
 const comments = createCommentsService({ db, posts, blocks, notifications, increment: FieldValue.increment });
 const reports = createReportsService({ db, posts, increment: FieldValue.increment });
 const conversations = createConversationsService({ db, posts, blocks, reports, increment: FieldValue.increment });
+const savedPosts = createSavedPostsService({ db, posts });
 const profiles = createProfileService({
   auth,
   db,
@@ -45,6 +47,7 @@ const profiles = createProfileService({
   reports,
   notifications,
   conversations,
+  savedPosts,
 });
 const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
@@ -60,6 +63,7 @@ const app = createApp({
   reports,
   notifications,
   conversations,
+  savedPosts,
 });
 
 app.listen(config.port, '0.0.0.0', () => {

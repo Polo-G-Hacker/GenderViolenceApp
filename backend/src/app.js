@@ -23,6 +23,7 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.reports      reported posts (services/reports-service.js)
  * @param deps.notifications the bell of the Home tab (services/notifications-service.js)
  * @param deps.conversations the private chat (services/conversations-service.js)
+ * @param deps.savedPosts   posts a member saved (services/saved-posts-service.js)
  */
 export function createApp({
   accounts,
@@ -35,6 +36,7 @@ export function createApp({
   reports,
   notifications,
   conversations,
+  savedPosts,
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -43,7 +45,7 @@ export function createApp({
   app.get('/health', (req, res) => res.json({ ok: true }));
   app.use('/auth', createAuthRouter(accounts));
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
-  if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports }));
+  if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports, savedPosts }));
   if (notifications && requireAuth) app.use('/notifications', createNotificationsRouter({ requireAuth, notifications }));
   if (conversations && requireAuth) app.use('/conversations', createConversationsRouter({ requireAuth, conversations }));
   if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));

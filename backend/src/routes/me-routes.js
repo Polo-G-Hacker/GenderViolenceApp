@@ -7,6 +7,7 @@
  *   POST   /me/sign-out-everywhere  -> end my sessions on every phone
  *   POST   /me/sign-out-other-devices -> end my other sessions; this phone gets a new token
  *   GET    /me/devices              -> phones I signed in on (Recent sign-ins)
+ *   GET    /me/activity             -> { comments: how many I wrote }, for the Profile tab
  *   GET    /me/export               -> download my data
  *   POST   /me/delete-account       -> delete my account (password required)
  *   GET    /me/blocks               -> people I blocked
@@ -45,6 +46,10 @@ export function createMeRouter({ requireAuth, profiles, blocks }) {
 
   router.get('/devices', async (req, res) => {
     res.json(await profiles.listDevices(req.user.uid));
+  });
+
+  router.get('/activity', async (req, res) => {
+    res.json(await profiles.getActivity(req.user.uid));
   });
 
   router.get('/export', async (req, res) => {

@@ -79,12 +79,12 @@ export function createFakeDb() {
       orderBy: (field, direction = 'asc') => ordered(name, field, direction),
       where(field, op, value) {
         const fits = (stored) => (op === 'array-contains' ? !!stored?.includes(value) : stored === value);
+        const find = () => [...store.entries()].filter(([key, data]) => parentOf(key) === name && fits(data[field]));
         return {
+          count: () => ({ get: async () => ({ data: () => ({ count: find().length }) }) }),
           limit: () => ({
             async get() {
-              const matches = [...store.entries()].filter(
-                ([key, data]) => parentOf(key) === name && fits(data[field]),
-              );
+              const matches = find();
               const docs = matches.map(([key, data]) => ({ id: idOf(key), data: () => ({ ...data }) }));
               return { empty: docs.length === 0, size: docs.length, docs };
             },

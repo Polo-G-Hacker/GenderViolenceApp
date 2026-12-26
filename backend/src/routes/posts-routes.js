@@ -2,6 +2,8 @@
  * Community posts. All of them need a valid sign-in (requireAuth).
  *   GET    /posts        -> the feed, newest first. Optional: ?q= (search) &city= &neighbourhood= &category= &limit= &cursor=
  *   GET    /posts/mine   -> my own posts
+ *   GET    /posts/saved        -> the posts I saved, last saved first
+ *   GET    /posts/saved/ids    -> only their ids
  *   GET    /posts/top    -> the most commented posts of the week. Optional: ?city=
  *   GET    /posts/:id    -> one post
  *   POST   /posts        -> share a post
@@ -10,11 +12,13 @@
  *   GET    /posts/:id/comments             -> comments, oldest first
  *   POST   /posts/:id/comments             -> add a comment { text }
  *   DELETE /posts/:id/comments/:commentId  -> delete my comment
+ *   POST   /posts/:id/save                 -> save a post
+ *   DELETE /posts/:id/save                 -> remove it from my saved posts
  *   POST   /posts/:id/reports              -> report a post { reason, details }
  */
 import { Router } from 'express';
 
-export function createPostsRouter({ requireAuth, posts, comments, reports }) {
+export function createPostsRouter({ requireAuth, posts, comments, reports, savedPosts }) {
   const router = Router();
   router.use(requireAuth);
 
@@ -22,7 +26,7 @@ export function createPostsRouter({ requireAuth, posts, comments, reports }) {
     res.json(await posts.list(req.user.uid, req.query));
   });
 
-  // "top" and "mine" come before '/:id', or they would be read as post ids.
+  // "top", "mine" and "saved" come before '/:id', or they would be read as post ids.
   router.get('/top', async (req, res) => {
     res.json(await posts.listTop(req.user.uid, req.query));
   });
@@ -30,6 +34,24 @@ export function createPostsRouter({ requireAuth, posts, comments, reports }) {
   router.get('/mine', async (req, res) => {
     res.json(await posts.listMine(req.user.uid));
   });
+
+  if (savedPosts) {
+    router.get('/saved', async (req, res) => {
+      res.json(await savedPosts.list(req.user.uid));
+    });
+
+    router.get('/saved/ids', async (req, res) => {
+      res.json(await savedPosts.listIds(req.user.uid));
+    });
+
+    router.post('/:id/save', async (req, res) => {
+      res.json(await savedPosts.save(req.user.uid, req.params.id));
+    });
+
+    router.delete('/:id/save', async (req, res) => {
+      res.json(await savedPosts.unsave(req.user.uid, req.params.id));
+    });
+  }
 
   router.get('/:id', async (req, res) => {
     res.json(await posts.get(req.user.uid, req.params.id));

@@ -150,6 +150,17 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     return present(uid, mine);
   }
 
+  /** These posts in the same order, without the ones that are gone or hidden by a block. */
+  async function listByIds(uid, ids) {
+    const hiddenAuthors = new Map();
+    const visible = [];
+    for (const doc of await Promise.all(ids.map((id) => posts.doc(id).get()))) {
+      if (!doc.exists || doc.data().status !== 'published') continue;
+      if (!(await isHidden(uid, doc.data().authorUid, hiddenAuthors))) visible.push(doc);
+    }
+    return present(uid, visible);
+  }
+
   async function update(uid, id, body) {
     await findOwn(uid, id);
     const changes = validatePostUpdate(body, now());
@@ -229,7 +240,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     });
   }
 
-  return { create, list, listTop, listNearby, get, listMine, update, remove, removeAllFor };
+  return { create, list, listTop, listNearby, get, listMine, listByIds, update, remove, removeAllFor };
 }
 
 /** Map of uid -> "Paul E.", for the authors of posts and comments. */

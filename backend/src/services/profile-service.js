@@ -14,7 +14,7 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
  * @param deps.devices the device service (services/device-service.js): sign-in history.
  * @param deps.notifications the bell. Needed for deleteAccount.
- * @param deps.posts, deps.comments, deps.reports, deps.conversations what the user shared. Needed for exportData and deleteAccount.
+ * @param deps.posts, deps.comments, deps.reports, deps.conversations, deps.savedPosts what the user shared. Needed for exportData and deleteAccount.
  */
 export function createProfileService({
   auth,
@@ -27,6 +27,7 @@ export function createProfileService({
   reports,
   notifications,
   conversations,
+  savedPosts,
   now = () => new Date(),
 }) {
   const users = db.collection('users');
@@ -63,6 +64,11 @@ export function createProfileService({
     return devices ? devices.list(uid) : [];
   }
 
+  /** The numbers of the Profile tab that the app can't count from the lists it shows. */
+  async function getActivity(uid) {
+    return { comments: comments ? await comments.countFor(uid) : 0 };
+  }
+
   /** Everything SafeVoice keeps about the user, in one JSON document ("Download my data"). */
   async function exportData(uid) {
     const profile = await getProfile(uid);
@@ -74,6 +80,7 @@ export function createProfileService({
       blockedUsers: blocks ? await blocks.list(uid) : [],
       signInDevices: await listDevices(uid),
       posts: posts ? await posts.listMine(uid) : [],
+      savedPosts: savedPosts ? await savedPosts.exportFor(uid) : [],
       comments: comments ? await comments.exportFor(uid) : [],
       reports: reports ? await reports.exportFor(uid) : [],
       messages: conversations ? await conversations.exportFor(uid) : [],
@@ -108,6 +115,7 @@ export function createProfileService({
     if (reports) await reports.anonymiseFor(uid);
     if (conversations) await conversations.removeAllFor(uid);
     if (notifications) await notifications.removeAllFor(uid);
+    if (savedPosts) await savedPosts.removeAllFor(uid);
     await db.collection('otpCodes').doc(uid).delete();
     if (blocks) await blocks.removeAllFor(uid);
     if (devices) await devices.removeAllFor(uid);
@@ -167,6 +175,7 @@ export function createProfileService({
     signOutEverywhere,
     signOutOtherDevices,
     listDevices,
+    getActivity,
     exportData,
     deleteAccount,
   };

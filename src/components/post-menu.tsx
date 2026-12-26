@@ -5,6 +5,7 @@ import { BlockDialog } from '@/components/block-dialog';
 import { ReportDialog } from '@/components/report-dialog';
 import { ActionSheet, type SheetAction } from '@/components/ui/action-sheet';
 import { ConfirmDialog } from '@/components/ui/dialog';
+import { setSaved, useIsSaved } from '@/hooks/use-saved-ids';
 import { ApiError } from '@/services/api-client';
 import { deletePost, type Post } from '@/services/posts-service';
 
@@ -17,10 +18,12 @@ type Props = {
 };
 
 /**
- * The "..." menu of a post, with its pop-ups: edit and delete for my posts; chat, report and block for others.
+ * The "..." menu of a post, with its pop-ups: edit and delete for my posts; save, chat, report and block for others.
  */
 export function PostMenu({ post, onClose, onGone }: Props) {
   const [step, setStep] = useState<'menu' | 'delete' | 'report' | 'block'>('menu');
+  const [saveError, setSaveError] = useState<string>();
+  const isSaved = useIsSaved(post?.id);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -55,6 +58,16 @@ export function PostMenu({ post, onClose, onGone }: Props) {
     router.push({ pathname: '/new-post', params: { id: post.id } });
   }
 
+  async function toggleSaved() {
+    if (!post) return;
+    close(); // the bookmark on the post shows the result
+    try {
+      await setSaved(post.id, !isSaved);
+    } catch (problem) {
+      setSaveError(problem instanceof ApiError ? problem.message : 'Something went wrong. Please try again.');
+    }
+  }
+
   function chat() {
     if (!post) return;
     close();
@@ -67,6 +80,11 @@ export function PostMenu({ post, onClose, onGone }: Props) {
         { icon: 'trash-outline', label: 'Delete post', danger: true, onPress: () => setStep('delete') },
       ]
     : [
+        {
+          icon: isSaved ? 'bookmark' : 'bookmark-outline',
+          label: isSaved ? 'Remove from Saved' : 'Save post',
+          onPress: toggleSaved,
+        },
         { icon: 'chatbubble-outline', label: 'Chat privately', onPress: chat },
         { icon: 'flag-outline', label: 'Report post', danger: true, onPress: () => setStep('report') },
         {
@@ -90,6 +108,15 @@ export function PostMenu({ post, onClose, onGone }: Props) {
         error={error}
         onConfirm={remove}
         onCancel={close}
+      />
+      <ConfirmDialog
+        visible={!!saveError}
+        icon="bookmark-outline"
+        title="That didn't work"
+        message={saveError ?? ''}
+        confirmLabel="OK"
+        onConfirm={() => setSaveError(undefined)}
+        onCancel={() => setSaveError(undefined)}
       />
       <ReportDialog
         target={post && step === 'report' ? { kind: 'post', id: post.id, personName: post.author.displayName } : null}

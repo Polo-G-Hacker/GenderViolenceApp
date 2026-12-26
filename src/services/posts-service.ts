@@ -89,6 +89,29 @@ export function getPost(id: string): Promise<Post> {
   return getJson<Post>(`/posts/${encodeURIComponent(id)}`, { auth: true });
 }
 
+/** "My posts" in the Profile tab, newest first. */
+export function listMyPosts(): Promise<Post[]> {
+  return getJson<Post[]>('/posts/mine', { auth: true });
+}
+
+/** The posts I saved, last saved first. Nobody else sees them. */
+export function listSavedPosts(): Promise<Post[]> {
+  return getJson<Post[]>('/posts/saved', { auth: true });
+}
+
+export function listSavedIds(): Promise<string[]> {
+  return getJson<string[]>('/posts/saved/ids', { auth: true });
+}
+
+/** Screens call setSaved() in hooks/use-saved-ids.ts, which also updates the marks on the posts. */
+export async function savePost(id: string): Promise<void> {
+  await postJson(`/posts/${encodeURIComponent(id)}/save`, {}, { auth: true });
+}
+
+export async function unsavePost(id: string): Promise<void> {
+  await deleteJson(`/posts/${encodeURIComponent(id)}/save`, { auth: true });
+}
+
 export async function createPost(input: PostInput): Promise<Post> {
   const post = await postJson<Post>('/posts', input, { auth: true });
   markPostsChanged();

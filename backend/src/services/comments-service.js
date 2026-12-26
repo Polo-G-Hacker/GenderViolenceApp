@@ -61,6 +61,11 @@ export function createCommentsService({ db, posts, blocks, notifications, increm
     return { deleted: true };
   }
 
+  /** Counted by Firestore, without reading the comments. */
+  async function countFor(uid) {
+    return (await comments.where('authorUid', '==', uid).count().get()).data().count;
+  }
+
   /** This user's comments, for "Download my data". */
   async function exportFor(uid) {
     const { docs } = await comments.where('authorUid', '==', uid).limit(5000).get();
@@ -114,7 +119,7 @@ export function createCommentsService({ db, posts, blocks, notifications, increm
     });
   }
 
-  return { list, add, remove, exportFor, removeAllFor };
+  return { list, add, remove, countFor, exportFor, removeAllFor };
 }
 
 function toDate(value) {

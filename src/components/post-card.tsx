@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { categoryLabel } from '@/constants/posts';
 import { Brand, Radius, Shadow, Spacing, Type } from '@/constants/theme';
+import { useIsSaved } from '@/hooks/use-saved-ids';
 import type { Post } from '@/services/posts-service';
 import { initials, whenShort } from '@/services/profile-service';
 import { timeAgo } from '@/utils/time';
@@ -22,6 +23,7 @@ type Props = {
 export function PostCard({ post, onMenu, onOpen, full = false }: Props) {
   const [revealed, setRevealed] = useState(false);
   const hidden = post.sensitive && !revealed;
+  const isSaved = useIsSaved(post.id);
 
   return (
     <View style={styles.card}>
@@ -41,6 +43,7 @@ export function PostCard({ post, onMenu, onOpen, full = false }: Props) {
             {post.updatedAt ? ' · edited' : ''}
           </Text>
         </View>
+        {isSaved && <Ionicons name="bookmark" size={18} color={Brand.primary} accessibilityLabel="Saved" />}
         <Pressable
           onPress={() => onMenu(post)}
           hitSlop={8}
