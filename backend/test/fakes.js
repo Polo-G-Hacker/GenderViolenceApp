@@ -10,9 +10,14 @@ export function createFakeDb() {
   const store = new Map(); // "collection/id" -> data
   let nextId = 1;
 
-  function doc(collection, id) {
-    const key = `${collection}/${id}`;
+  const parentOf = (key) => key.slice(0, key.lastIndexOf('/'));
+  const idOf = (key) => key.slice(key.lastIndexOf('/') + 1);
+
+  function doc(parent, id) {
+    const key = `${parent}/${id}`;
     return {
+      /** Subcollection, e.g. users/{uid}/notifications */
+      collection: (name) => collection(`${key}/${name}`),
       async get() {
         const data = store.get(key);
         return { id, exists: data !== undefined, data: () => (data ? { ...data } : undefined) };
@@ -48,8 +53,8 @@ export function createFakeDb() {
         const sign = direction === 'desc' ? -1 : 1;
         const compare = (a, b) => sign * (a.data()[field] - b.data()[field] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         const docs = [...store.entries()]
-          .filter(([key, data]) => key.startsWith(`${name}/`) && data[field] !== undefined)
-          .map(([key, data]) => ({ id: key.split('/')[1], data: () => ({ ...data }) }))
+          .filter(([key, data]) => parentOf(key) === name && data[field] !== undefined)
+          .map(([key, data]) => ({ id: idOf(key), data: () => ({ ...data }) }))
           .sort(compare)
           .filter((entry) => !after || compare(entry, after) > 0)
           .slice(0, max);
@@ -72,9 +77,9 @@ export function createFakeDb() {
           limit: () => ({
             async get() {
               const matches = [...store.entries()].filter(
-                ([key, data]) => key.startsWith(`${name}/`) && data[field] === value,
+                ([key, data]) => parentOf(key) === name && data[field] === value,
               );
-              const docs = matches.map(([key, data]) => ({ id: key.split('/')[1], data: () => ({ ...data }) }));
+              const docs = matches.map(([key, data]) => ({ id: idOf(key), data: () => ({ ...data }) }));
               return { empty: docs.length === 0, size: docs.length, docs };
             },
           }),

@@ -17,6 +17,7 @@ import { POST_CATEGORIES, type PostCategory } from '@/constants/posts';
 import { Brand, Spacing, Type } from '@/constants/theme';
 import { useFeed } from '@/hooks/use-feed';
 import { useTopPosts } from '@/hooks/use-top-posts';
+import { useUnreadCount } from '@/hooks/use-unread-count';
 import type { FeedFilters, Post } from '@/services/posts-service';
 import { getMyProfile } from '@/services/profile-service';
 
@@ -44,6 +45,7 @@ export default function HomeTab() {
   const feed = useFeed(home === undefined ? null : filtersFor(chosen, city, home));
 
   const top = useTopPosts(home === undefined || chosen !== 'all' ? null : city === EVERYWHERE ? '' : city);
+  const bell = useUnreadCount();
 
   const near = chosen === 'near' && home;
   const areaLabel = near ? `${home.neighbourhood}, ${home.city}` : cityLabel(city);
@@ -53,6 +55,12 @@ export default function HomeTab() {
     setPicked(next);
     if (chosen === 'near') setChosen('all'); // "Near me" is always my own neighbourhood
     setChoosingArea(false);
+  }
+
+  function refresh() {
+    feed.refresh();
+    top.load();
+    bell.load();
   }
 
   /** When a post was deleted or its author blocked. */
@@ -71,14 +79,27 @@ export default function HomeTab() {
         <View style={styles.padded}>
           <View style={styles.topBar}>
             <SafeVoiceLogo />
-            <Pressable
-              onPress={() => router.push('/search')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Search posts"
-              style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}>
-              <Ionicons name="search-outline" size={24} color={Brand.text} />
-            </Pressable>
+            <View style={styles.icons}>
+              <Pressable
+                onPress={() => router.push('/search')}
+                accessibilityRole="button"
+                accessibilityLabel="Search posts"
+                style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}>
+                <Ionicons name="search-outline" size={24} color={Brand.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/activity')}
+                accessibilityRole="button"
+                accessibilityLabel={bell.count > 0 ? `Notifications, ${bell.count} new` : 'Notifications'}
+                style={({ pressed }) => [styles.iconButton, pressed && styles.iconButtonPressed]}>
+                <Ionicons name="notifications-outline" size={24} color={Brand.text} />
+                {bell.count > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{bell.count > 9 ? '9+' : bell.count}</Text>
+                  </View>
+                )}
+              </Pressable>
+            </View>
           </View>
           <Pressable
             onPress={() => setChoosingArea(true)}
@@ -106,7 +127,7 @@ export default function HomeTab() {
         renderItem={({ item }) => <PostCard post={item} onMenu={setMenuPost} onOpen={openPost} />}
         contentContainerStyle={styles.list}
         refreshControl={
-          <RefreshControl refreshing={feed.refreshing} onRefresh={() => { feed.refresh(); top.load(); }} colors={[Brand.primary]} tintColor={Brand.primary} />
+          <RefreshControl refreshing={feed.refreshing} onRefresh={refresh} colors={[Brand.primary]} tintColor={Brand.primary} />
         }
         onEndReached={feed.loadMore}
         onEndReachedThreshold={0.5}
@@ -190,8 +211,22 @@ const styles = StyleSheet.create({
   header: { borderBottomWidth: 1, borderBottomColor: Brand.border },
   padded: { paddingHorizontal: Spacing.four, paddingTop: Spacing.three, gap: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20 },
+  icons: { flexDirection: 'row', gap: Spacing.one },
+  iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   iconButtonPressed: { backgroundColor: Brand.surfaceTint },
+  badge: {
+    position: 'absolute',
+    top: 2,
+    right: 2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Brand.primary,
+  },
+  badgeText: { ...Type.labelSm, fontSize: 11, lineHeight: 14, color: Brand.white },
   area: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: Spacing.one },
   areaText: { ...Type.labelMd, color: Brand.text },
   chips: { paddingHorizontal: Spacing.four, paddingVertical: 12, gap: Spacing.two },

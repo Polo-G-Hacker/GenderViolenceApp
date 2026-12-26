@@ -13,9 +13,10 @@ const MAX_COMMENTS = 500;
 /**
  * @param deps.posts     the posts service: you can only comment on a post you can see
  * @param deps.blocks    the block service: people who blocked each other don't see each other's comments
+ * @param deps.notifications tells the author of the post (services/notifications-service.js)
  * @param deps.increment (n) => a Firestore "add n to this number" value (FieldValue.increment)
  */
-export function createCommentsService({ db, posts, blocks, increment, now = () => new Date() }) {
+export function createCommentsService({ db, posts, blocks, notifications, increment, now = () => new Date() }) {
   const comments = db.collection('comments');
 
   /** Oldest first, like a conversation. */
@@ -42,6 +43,7 @@ export function createCommentsService({ db, posts, blocks, increment, now = () =
     const comment = { postId, authorUid: uid, text, createdAt: now() };
     const { id } = await comments.add(comment);
     await changeCount(postId, 1);
+    await notify('commentAdded', { postAuthorUid: post.author.uid, postId, commentId: id, actorUid: uid, createdAt: comment.createdAt });
     return (await present(uid, post.author.uid, [{ id, data: () => comment }]))[0];
   }
 
@@ -55,6 +57,7 @@ export function createCommentsService({ db, posts, blocks, increment, now = () =
     }
     await comments.doc(id).delete();
     await changeCount(postId, -1);
+    await notify('commentRemoved', { postId, commentId: id });
     return { deleted: true };
   }
 
@@ -76,8 +79,18 @@ export function createCommentsService({ db, posts, blocks, increment, now = () =
         docs.map(async (doc) => {
           await comments.doc(doc.id).delete();
           await changeCount(doc.data().postId, -1);
+          await notify('commentRemoved', { postId: doc.data().postId, commentId: doc.id });
         }),
       );
+    }
+  }
+
+  /** The comment itself is already saved: a problem with the bell must not show an error for it. */
+  async function notify(event, details) {
+    try {
+      await notifications?.[event](details);
+    } catch (error) {
+      console.error('[NOTIFICATION_FAILED]', error.message);
     }
   }
 

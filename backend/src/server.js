@@ -15,6 +15,7 @@ import { createBlockService } from './services/block-service.js';
 import { createCommentsService } from './services/comments-service.js';
 import { createDeviceService } from './services/device-service.js';
 import { sendOtpEmail, sendSignInAlertEmail } from './services/email-service.js';
+import { createNotificationsService } from './services/notifications-service.js';
 import { createOtpService } from './services/otp-service.js';
 import { createPasswordVerifier } from './services/password-service.js';
 import { createPostsService } from './services/posts-service.js';
@@ -28,13 +29,26 @@ const accounts = createAccountService({ auth, db, otp, verifyPassword, devices }
 
 const blocks = createBlockService({ db });
 const posts = createPostsService({ db, blocks });
-const comments = createCommentsService({ db, posts, blocks, increment: FieldValue.increment });
+const notifications = createNotificationsService({ db, posts, blocks });
+const comments = createCommentsService({ db, posts, blocks, notifications, increment: FieldValue.increment });
 const reports = createReportsService({ db, posts, increment: FieldValue.increment });
-const profiles = createProfileService({ auth, db, verifyPassword, blocks, devices, posts, comments, reports });
+const profiles = createProfileService({
+  auth,
+  db,
+  verifyPassword,
+  blocks,
+  devices,
+  posts,
+  comments,
+  reports,
+  notifications,
+});
 const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
 
-createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports }).listen(config.port, '0.0.0.0', () => {
+const app = createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports, notifications });
+
+app.listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);
   for (const { name, address } of localAddresses()) {
     console.log(`  http://${address}:${config.port}   [${name}]`);

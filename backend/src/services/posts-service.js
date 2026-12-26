@@ -84,18 +84,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
    */
   async function listTop(uid, query) {
     const { city } = validatePostFilters(query);
-    const since = now().getTime() - TOP_DAYS * 86_400_000;
-    const candidates = [];
-    let last = null;
-    for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
-      const docs = await newestAfter(last);
-      const recent = docs.filter((doc) => toDate(doc.data().createdAt).getTime() >= since);
-      candidates.push(...recent);
-      if (recent.length < BATCH_SIZE) break;
-      last = docs.at(-1);
-    }
-
-    const ranked = candidates
+    const ranked = (await recentDocs(TOP_DAYS))
       .filter((doc) => {
         const post = doc.data();
         const allowed = post.status === 'published' && !post.sensitive && post.reportCount === 0;
@@ -110,6 +99,33 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
       if (!(await isHidden(uid, doc.data().authorUid, hiddenAuthors))) top.push(doc);
     }
     return present(uid, top);
+  }
+
+  /** Posts of the last `days` days in one neighbourhood, newest first (for the notifications). */
+  async function listNearby(uid, { city, neighbourhood, days }) {
+    const hiddenAuthors = new Map();
+    const nearby = [];
+    for (const doc of await recentDocs(days)) {
+      const post = doc.data();
+      if (post.status !== 'published' || !sameText(post.city, city) || !sameText(post.neighbourhood, neighbourhood)) continue;
+      if (!(await isHidden(uid, post.authorUid, hiddenAuthors))) nearby.push(doc);
+    }
+    return present(uid, nearby);
+  }
+
+  /** Every post of the last `days` days, newest first (at most MAX_BATCHES batches). */
+  async function recentDocs(days) {
+    const since = now().getTime() - days * 86_400_000;
+    const found = [];
+    let last = null;
+    for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
+      const docs = await newestAfter(last);
+      const recent = docs.filter((doc) => toDate(doc.data().createdAt).getTime() >= since);
+      found.push(...recent);
+      if (recent.length < BATCH_SIZE) break;
+      last = docs.at(-1);
+    }
+    return found;
   }
 
   /** The next batch of posts, newest first, after the document `last` (null = from the start). */
@@ -213,7 +229,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     });
   }
 
-  return { create, list, listTop, get, listMine, update, remove, removeAllFor };
+  return { create, list, listTop, listNearby, get, listMine, update, remove, removeAllFor };
 }
 
 /** Map of uid -> "Paul E.", for the authors of posts and comments. */

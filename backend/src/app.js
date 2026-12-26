@@ -8,6 +8,7 @@ import { HttpError } from './errors.js';
 import { createAdminRouter } from './routes/admin-routes.js';
 import { createAuthRouter } from './routes/auth-routes.js';
 import { createMeRouter } from './routes/me-routes.js';
+import { createNotificationsRouter } from './routes/notifications-routes.js';
 import { createPostsRouter } from './routes/posts-routes.js';
 
 /**
@@ -19,8 +20,9 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.posts        community posts (services/posts-service.js)
  * @param deps.comments     comments under posts (services/comments-service.js)
  * @param deps.reports      reported posts (services/reports-service.js)
+ * @param deps.notifications the bell of the Home tab (services/notifications-service.js)
  */
-export function createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports }) {
+export function createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports, notifications }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
@@ -29,6 +31,7 @@ export function createApp({ accounts, profiles, requireAuth, blocks, audit, post
   app.use('/auth', createAuthRouter(accounts));
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
   if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports }));
+  if (notifications && requireAuth) app.use('/notifications', createNotificationsRouter({ requireAuth, notifications }));
   if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));
 
   app.use((req, res) => {
