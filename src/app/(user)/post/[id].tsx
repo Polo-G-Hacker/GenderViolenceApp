@@ -1,15 +1,12 @@
 /** One post with its comments, opened by tapping a post in the feed. */
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -17,13 +14,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BlockDialog } from '@/components/block-dialog';
 import { CommentRow } from '@/components/comment-row';
+import { Composer } from '@/components/composer';
 import { PageHeader } from '@/components/page-header';
 import { PostCard } from '@/components/post-card';
 import { PostMenu } from '@/components/post-menu';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { Brand, Radius, Spacing, Type } from '@/constants/theme';
+import { Brand, Spacing, Type } from '@/constants/theme';
 import { ApiError } from '@/services/api-client';
 import { addComment, COMMENT_MAX, deleteComment, listComments, type Comment } from '@/services/comments-service';
 import { getPost, rememberCommentCount, type Post } from '@/services/posts-service';
@@ -38,9 +36,6 @@ export default function PostScreen() {
   const [error, setError] = useState<string>();
   const [menuOpen, setMenuOpen] = useState(false);
   const [action, setAction] = useState<CommentAction | null>(null);
-  const [text, setText] = useState('');
-  const [sending, setSending] = useState(false);
-  const [sendError, setSendError] = useState<string>();
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string>();
   const scroll = useRef<ScrollViewInstance>(null);
@@ -72,21 +67,11 @@ export default function PostScreen() {
     rememberCommentCount(id, commentCount);
   }
 
-  async function send() {
-    if (!text.trim() || sending) return;
-    setSending(true);
-    setSendError(undefined);
-    try {
-      const comment = await addComment(id, text);
-      setComments((current) => [...current, comment]);
-      changeCount(1);
-      setText('');
-      setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 100); // once the new row is drawn
-    } catch (problem) {
-      setSendError(messageOf(problem)); // the text stays in the box
-    } finally {
-      setSending(false);
-    }
+  async function send(text: string) {
+    const comment = await addComment(id, text);
+    setComments((current) => [...current, comment]);
+    changeCount(1);
+    setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 100); // once the new row is drawn
   }
 
   function closeAction() {
@@ -115,8 +100,6 @@ export default function PostScreen() {
     if (action?.comment.isPostAuthor) router.back(); // the post itself is hidden now
     else load();
   }
-
-  const canSend = !!text.trim() && !sending;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -154,34 +137,7 @@ export default function PostScreen() {
         </ScrollView>
 
         {post && (
-          <View style={styles.composer}>
-            {!!sendError && <Text style={styles.error}>{sendError}</Text>}
-            <View style={styles.composerRow}>
-              <TextInput
-                value={text}
-                onChangeText={setText}
-                placeholder="Write a comment..."
-                placeholderTextColor={Brand.textMuted}
-                accessibilityLabel="Write a comment"
-                maxLength={COMMENT_MAX}
-                multiline
-                style={styles.input}
-              />
-              <Pressable
-                onPress={send}
-                disabled={!canSend}
-                accessibilityRole="button"
-                accessibilityLabel="Send comment"
-                accessibilityState={{ disabled: !canSend, busy: sending }}
-                style={({ pressed }) => [styles.send, !canSend && styles.sendOff, pressed && styles.sendPressed]}>
-                {sending ? (
-                  <ActivityIndicator color={Brand.white} />
-                ) : (
-                  <Ionicons name="send" size={18} color={Brand.white} />
-                )}
-              </Pressable>
-            </View>
-          </View>
+          <Composer placeholder="Write a comment" sendLabel="Send comment" maxLength={COMMENT_MAX} onSend={send} />
         )}
       </KeyboardAvoidingView>
 
@@ -245,35 +201,4 @@ const styles = StyleSheet.create({
   error: { ...Type.bodySm, color: Brand.error },
   heading: { ...Type.titleLg, color: Brand.text },
   empty: { ...Type.bodyMd, color: Brand.textMuted },
-  composer: {
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: Brand.border,
-    backgroundColor: Brand.white,
-  },
-  composerRow: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.two },
-  input: {
-    ...Type.bodyMd,
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: 10,
-    borderWidth: 1.5,
-    borderColor: Brand.border,
-    borderRadius: Radius.field,
-    color: Brand.text,
-  },
-  send: {
-    width: 44,
-    height: 44,
-    borderRadius: Radius.button,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Brand.primary,
-  },
-  sendOff: { opacity: 0.5 },
-  sendPressed: { backgroundColor: Brand.primaryHover },
 });

@@ -7,6 +7,7 @@ import express from 'express';
 import { HttpError } from './errors.js';
 import { createAdminRouter } from './routes/admin-routes.js';
 import { createAuthRouter } from './routes/auth-routes.js';
+import { createConversationsRouter } from './routes/conversations-routes.js';
 import { createMeRouter } from './routes/me-routes.js';
 import { createNotificationsRouter } from './routes/notifications-routes.js';
 import { createPostsRouter } from './routes/posts-routes.js';
@@ -21,8 +22,20 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.comments     comments under posts (services/comments-service.js)
  * @param deps.reports      reported posts (services/reports-service.js)
  * @param deps.notifications the bell of the Home tab (services/notifications-service.js)
+ * @param deps.conversations the private chat (services/conversations-service.js)
  */
-export function createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports, notifications }) {
+export function createApp({
+  accounts,
+  profiles,
+  requireAuth,
+  blocks,
+  audit,
+  posts,
+  comments,
+  reports,
+  notifications,
+  conversations,
+}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '20kb' }));
@@ -32,6 +45,7 @@ export function createApp({ accounts, profiles, requireAuth, blocks, audit, post
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
   if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports }));
   if (notifications && requireAuth) app.use('/notifications', createNotificationsRouter({ requireAuth, notifications }));
+  if (conversations && requireAuth) app.use('/conversations', createConversationsRouter({ requireAuth, conversations }));
   if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));
 
   app.use((req, res) => {

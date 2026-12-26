@@ -33,10 +33,15 @@ export function createFakeDb() {
       async update(changes) {
         if (!store.has(key)) throw new Error(`No document ${key}`);
         const before = store.get(key);
-        const next = Object.entries(changes).map(([field, value]) =>
-          value?.fakeIncrement === undefined ? [field, value] : [field, (before[field] ?? 0) + value.fakeIncrement],
-        );
-        store.set(key, { ...before, ...Object.fromEntries(next) });
+        const next = { ...before };
+        for (const [path, value] of Object.entries(changes)) {
+          // "unread.uid1" changes one key of the map `unread`, like Firestore
+          const [field, inner] = path.split('.');
+          const old = inner ? before[field]?.[inner] : before[field];
+          const result = value?.fakeIncrement === undefined ? value : (old ?? 0) + value.fakeIncrement;
+          next[field] = inner ? { ...next[field], [inner]: result } : result;
+        }
+        store.set(key, next);
       },
       async delete() {
         store.delete(key);
@@ -73,11 +78,12 @@ export function createFakeDb() {
       },
       orderBy: (field, direction = 'asc') => ordered(name, field, direction),
       where(field, op, value) {
+        const fits = (stored) => (op === 'array-contains' ? !!stored?.includes(value) : stored === value);
         return {
           limit: () => ({
             async get() {
               const matches = [...store.entries()].filter(
-                ([key, data]) => parentOf(key) === name && data[field] === value,
+                ([key, data]) => parentOf(key) === name && fits(data[field]),
               );
               const docs = matches.map(([key, data]) => ({ id: idOf(key), data: () => ({ ...data }) }));
               return { empty: docs.length === 0, size: docs.length, docs };

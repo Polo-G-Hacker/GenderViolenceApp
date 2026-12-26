@@ -13,6 +13,7 @@ import { createAccountService } from './services/account-service.js';
 import { createAuditService } from './services/audit-service.js';
 import { createBlockService } from './services/block-service.js';
 import { createCommentsService } from './services/comments-service.js';
+import { createConversationsService } from './services/conversations-service.js';
 import { createDeviceService } from './services/device-service.js';
 import { sendOtpEmail, sendSignInAlertEmail } from './services/email-service.js';
 import { createNotificationsService } from './services/notifications-service.js';
@@ -32,6 +33,7 @@ const posts = createPostsService({ db, blocks });
 const notifications = createNotificationsService({ db, posts, blocks });
 const comments = createCommentsService({ db, posts, blocks, notifications, increment: FieldValue.increment });
 const reports = createReportsService({ db, posts, increment: FieldValue.increment });
+const conversations = createConversationsService({ db, posts, blocks, reports, increment: FieldValue.increment });
 const profiles = createProfileService({
   auth,
   db,
@@ -42,11 +44,23 @@ const profiles = createProfileService({
   comments,
   reports,
   notifications,
+  conversations,
 });
 const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
 
-const app = createApp({ accounts, profiles, requireAuth, blocks, audit, posts, comments, reports, notifications });
+const app = createApp({
+  accounts,
+  profiles,
+  requireAuth,
+  blocks,
+  audit,
+  posts,
+  comments,
+  reports,
+  notifications,
+  conversations,
+});
 
 app.listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);

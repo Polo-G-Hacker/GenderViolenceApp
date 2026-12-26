@@ -13,6 +13,19 @@ export function timeAgo(iso: string, now = new Date()) {
   });
 }
 
+/** For the list of conversations: "14:30" today, then "Yesterday", then "12 Dec" */
+export function timeOrDay(iso: string, now = new Date()) {
+  const date = new Date(iso);
+  if (date.toDateString() === now.toDateString()) return clockTime(date);
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return date.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
+}
+
 /** Date -> "14:30" */
 export function clockTime(date: Date) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;

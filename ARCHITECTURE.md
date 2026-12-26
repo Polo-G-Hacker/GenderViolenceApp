@@ -156,11 +156,12 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | **`(user)/`** | | **User area** | |
 | `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
 | `(user)/(tabs)/_layout.tsx` | — | **User tab bar**: Home · Chat · Profile | done |
-| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, report / block others), search and notifications bell | done |
-| `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab — "coming soon" | **to do: private chat** |
+| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, chat with / report / block others), search and notifications bell | done |
+| `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab: my private conversations, with the number of unread messages, and search | done (no attachments yet) |
 | `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done (counts and posts: **to do**) |
 | `(user)/new-post.tsx` | `/new-post` | Share information: category, title, text, area, date, sensitive. With `?id=` it edits that post | done (photos, video, audio: **to do**) |
 | `(user)/search.tsx` | `/search` | Search posts by word or place, in all of Cameroon | done |
+| `(user)/conversation/[id].tsx` | `/conversation/<id>` | A private conversation: read, write, report, block. `/conversation/new?postId=` opens the chat with the author of a post. Asks for new messages every 4 s while open (no Socket.io yet) | done |
 | `(user)/activity.tsx` | `/activity` | The list behind the bell: comments on my posts, new posts in my neighbourhood | done |
 | `(user)/post/[id].tsx` | `/post/<id>` | One post with its comments: read, write, delete mine, block others | done |
 | `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and security: area (change / update from location), who can message me, show my area, change password, sign out on all devices, download my data, delete my account (password pop-up) | done |
@@ -201,9 +202,11 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `post-card.tsx` | One post; `full` shows the whole text | Home, post page |
 | `notification-row.tsx` | One line of the notifications list | activity |
 | `top-posts.tsx` | "Top posts near you" row | Home |
-| `post-menu.tsx` | The "..." menu of a post with its pop-ups (edit, delete, report, block) | Home, post page, search |
+| `post-menu.tsx` | The "..." menu of a post with its pop-ups (edit, delete, chat, report, block) | Home, post page, search |
 | `comment-row.tsx` | One comment | post page |
-| `report-dialog.tsx` | "Report this post?" pop-up: reason, details, then thank you | post menu |
+| `report-dialog.tsx` | "Report" pop-up for a post or a private chat: reason, details, then thank you | post menu, conversation |
+| `composer.tsx` | Box to write a comment or a message, with its send button | post page, conversation |
+| `conversation-row.tsx` | One conversation in the list | Chat |
 | `block-dialog.tsx` | "Block Paul E.?" pop-up | post menu, comments |
 | `safevoice-logo.tsx` | Red shield in a pink circle + "SafeVoice" | welcome, sign-in, dashboards |
 | `auth-header.tsx` | Back button + optional "Private & encrypted" badge | sign-up, verify-otp, legal pages |
@@ -229,7 +232,8 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `admin-service.ts` | Admin-only calls: `getMyActions()` (`/admin/me/actions`). **Add Users, Posts and Logs calls here** |
 | `posts-service.ts` | `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost` (through `/posts`) |
 | `notifications-service.ts` | `listNotifications`, `markNotificationsSeen` (through `/notifications`) |
-| `reports-service.ts` | `reportPost` (through `/posts/:id/reports`) and the list of reasons |
+| `chat-service.ts` | `listConversations`, `startConversation`, `getConversation`, `listOlderMessages`, `sendMessage`, `markConversationRead`, `countUnreadMessages` (through `/conversations`) |
+| `reports-service.ts` | `reportPost`, `reportConversation` and the list of reasons |
 | `comments-service.ts` | `listComments`, `addComment`, `deleteComment` (through `/posts/:id/comments`) |
 | `block-service.ts` | `listBlockedUsers`, `blockUser(uid)`, `unblockUser(uid)` (through `/me/blocks`) and `blockedOn()` ("12 Dec 2026") |
 | `location-service.ts` | "Use my current location": GPS once, **on the phone**, to find the city and neighbourhood names. The position is never stored or sent |
@@ -304,6 +308,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `admin-routes.js` | `GET /admin/me/actions` (behind `requireAuth` + `requireAdmin`). **Add the admin Users, Posts and Logs routes here** |
 | `me-routes.js` | `GET /me`, `PATCH /me`, `PATCH /me/settings`, `POST /me/password`, `POST /me/sign-out-everywhere`, `POST /me/sign-out-other-devices`, `GET /me/devices`, `GET /me/export`, `POST /me/delete-account`, `GET/POST /me/blocks`, `DELETE /me/blocks/:uid` (all behind `requireAuth`) |
 | `posts-routes.js` | `GET /posts` (feed; optional `city`, `neighbourhood`, `category`, `limit`, `cursor`), `GET /posts/mine`, `GET/PATCH/DELETE /posts/:id`, `POST /posts`, `GET/POST /posts/:id/comments`, `DELETE /posts/:id/comments/:commentId`, `POST /posts/:id/reports`, `GET /notifications`, `POST /notifications/seen` (all behind `requireAuth`) |
+| `conversations-routes.js` | `GET/POST /conversations`, `GET /conversations/unread`, `GET /conversations/:id`, `GET /conversations/:id/older`, `POST /conversations/:id/messages`, `/read` and `/reports` (all behind `requireAuth`) |
 
 ### 6.3 `src/middleware/`
 
@@ -324,6 +329,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `comments-service.js` | Comments under a post: `list` (oldest first), `add`, `remove` (author only), `exportFor(uid)`, `removeAllFor(uid)`. Keeps `posts/{id}.commentCount` up to date |
 | `reports-service.js` | Reported posts: `add` (one per person and post, with a copy of the post), `exportFor(uid)`, `anonymiseFor(uid)`. **Admin teammate:** review the reports with `status: 'open'`; never show `reporterUid` to the author |
 | `notifications-service.js` | The bell: `list(uid)` (comments on my posts + posts of the last 7 days in my neighbourhood, following the user's choices), `markSeen`. Called by the comments service. No push notifications yet |
+| `conversations-service.js` | Private chat: one conversation per pair, started from a post; only its two members can open it. Checks blocks and `whoCanMessage`. Not end-to-end encrypted: never write "encrypted" in the app |
 | `role-service.js` | Sets the `admin` / `user` role (Firebase custom claim + `users/{uid}.role`) and writes an `auditLogs` entry |
 | `email-service.js` | Sends emails through Brevo: `sendOtpEmail` (sign-up or sign-in code) and `sendSignInAlertEmail` |
 | `device-service.js` | Phones used to sign in, in `signInDevices/{uid}_{deviceId}`. Emails a warning on a **new** phone (not the very first one, and only if sign-in alerts are on) |
@@ -346,6 +352,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `test/posts.test.js` | Sharing, feed filters and pages, editing, deleting, blocked people, export and account deletion |
 | `test/posts-search.test.js` | Search, and "Top posts near you" (`GET /posts/top`: most commented of the last 7 days, never sensitive or reported posts) |
 | `test/comments.test.js` | Comments: reading, writing, deleting, counts, blocked people |
+| `test/conversations.test.js` | Private chat: who can read and write, unread, blocks, choices, reports |
 | `test/notifications.test.js` | The bell: comments, nearby posts, choices, read and unread |
 | `test/reports.test.js` | Reporting a post: reasons, one per person, privacy of the reporter |
 | `test/admin-security.test.js` | Admin two-factor sign-in, devices and alerts, sign out other devices, admin settings, my recent actions |
@@ -373,6 +380,8 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `auditLogs/{id}` | Admin actions (`role.changed`...) | Admins | Backend only |
 | `posts/{id}` | Community posts: `authorUid`, `title`, `text`, `category` (`gbv`, `kidnapping`, `alert`, `safety_tip`), `city`, `neighbourhood`, `happenedAt`, `sensitive`, `status` (`published`, `deleted`, `removed`), `commentCount`, `reportCount`, `createdAt`, `updatedAt` | Nobody from the app (through the backend) | Backend only |
 | `comments/{id}` | Comments under posts: `postId`, `authorUid`, `text`, `createdAt` | Nobody from the app (through the backend) | Backend only |
+| `conversations/{uidA}_{uidB}` | Private chats: `members`, `postId`, `messageCount`, `unread`, `lastMessage`, `createdAt`; the messages are in its subcollection `messages` (`senderUid`, `text`, `createdAt`) | Nobody from the app (through the backend) | Backend only |
+| `reports/chat_{reporterUid}_{reportedUid}` | Reported chats: like a post report, with `reportedUid` and `messages` (copy of the last 20) instead of `postId` and `post` | Nobody from the app (through the backend) | Backend only |
 | `users/{uid}/notifications/{commentId}` | Comments on my posts: `type` (`comment`), `postId`, `actorUid`, `createdAt`. `users/{uid}.notificationsSeenAt` = when the list was last opened | Nobody from the app (through the backend) | Backend only |
 | `reports/{postId}_{uid}` | Reported posts: `postId`, `reporterUid` (null once that account is deleted), `reason` (`false_information`, `personal_details`, `harassment`, `graphic`, `spam`, `other`), `details`, `post` (copy of title and text), `status` (`open`), `createdAt` | Nobody from the app (through the backend) | Backend only |
 | `_healthchecks/backend` | Written by `npm run check-firebase` | — | Backend only |

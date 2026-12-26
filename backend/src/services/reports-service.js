@@ -1,11 +1,14 @@
 /**
- * Posts reported by members, in the `reports` collection:
+ * Posts and private chats reported by members, in the `reports` collection:
  *   reports/{postId}_{reporterUid} = { postId, reporterUid, reason, details, post: { title, text }, status, createdAt }
  * The id allows one report per person and per post. `post` is a copy made when the report was sent,
  * so the author can't hide harmful content by editing it. posts/{postId}.reportCount counts the reports.
+ *   reports/chat_{reporterUid}_{reportedUid} = { reportedUid, reporterUid, reason, details,
+ *       messages: [{ from: 'reporter' | 'reported', text, createdAt }], status, createdAt }
+ * A chat report has a copy of the last messages and no postId. Moderators only see that copy.
  *
  * ADMIN TEAMMATE: list the reports with status 'open', then set it to 'reviewed'.
- * Never show reporterUid to the author of the post.
+ * Never show reporterUid to the person who was reported.
  */
 import { HttpError } from '../errors.js';
 import { validateNewReport } from '../validation.js';
@@ -24,22 +27,31 @@ export function createReportsService({ db, posts, increment, now = () => new Dat
     const post = await posts.get(uid, postId);
     if (post.isMine) throw new HttpError(400, 'OWN_POST', "You can't report your own post. You can delete it instead.");
 
-    try {
-      await reports.doc(`${postId}_${uid}`).create({
-        postId,
-        reporterUid: uid,
-        reason,
-        details,
-        post: { title: post.title, text: post.text },
-        status: 'open',
-        createdAt: now(),
-      });
-    } catch (error) {
-      if (error.code !== ALREADY_EXISTS) throw error;
-      throw new HttpError(409, 'ALREADY_REPORTED', 'You already reported this post. Moderators will review it.');
-    }
+    await save(`${postId}_${uid}`, 'post', {
+      postId,
+      reporterUid: uid,
+      reason,
+      details,
+      post: { title: post.title, text: post.text },
+    });
     await db.collection('posts').doc(postId).update({ reportCount: increment(1) });
     return { reported: true };
+  }
+
+  /** Called by the conversations service, which checks that this user is in the chat. */
+  async function addForChat(uid, { reportedUid, messages }, body) {
+    const { reason, details } = validateNewReport(body);
+    await save(`chat_${uid}_${reportedUid}`, 'chat', { reportedUid, reporterUid: uid, reason, details, messages });
+    return { reported: true };
+  }
+
+  async function save(id, what, report) {
+    try {
+      await reports.doc(id).create({ ...report, status: 'open', createdAt: now() });
+    } catch (error) {
+      if (error.code !== ALREADY_EXISTS) throw error;
+      throw new HttpError(409, 'ALREADY_REPORTED', `You already reported this ${what}. Moderators will review it.`);
+    }
   }
 
   /** This user's reports, for "Download my data". */
@@ -48,6 +60,7 @@ export function createReportsService({ db, posts, increment, now = () => new Dat
     return docs
       .map((doc) => doc.data())
       .map(({ postId, reason, details, createdAt }) => ({
+        about: postId ? 'post' : 'private chat',
         postId,
         reason,
         details,
@@ -69,5 +82,5 @@ export function createReportsService({ db, posts, increment, now = () => new Dat
     }
   }
 
-  return { add, exportFor, anonymiseFor };
+  return { add, addForChat, exportFor, anonymiseFor };
 }

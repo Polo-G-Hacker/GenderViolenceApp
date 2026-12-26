@@ -188,6 +188,12 @@ export function validateNewComment(body) {
   return { text: value };
 }
 
+export function validateNewMessage(body) {
+  const { value, error } = textBetween(body.text, 1, 1000, 'Write a message (up to 1000 characters).');
+  if (error) throw new HttpError(400, 'VALIDATION', error, { fields: { text: error } });
+  return { text: value };
+}
+
 /** Reasons of the "Report post" pop-up. The app shows the labels. */
 export const REPORT_REASONS = ['false_information', 'personal_details', 'harassment', 'graphic', 'spam', 'other'];
 

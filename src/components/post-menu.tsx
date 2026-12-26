@@ -17,8 +17,7 @@ type Props = {
 };
 
 /**
- * The "..." menu of a post, with its pop-ups: edit and delete for my posts, report and block for others.
- * TODO: "Chat privately" (Stitch) comes with the chat.
+ * The "..." menu of a post, with its pop-ups: edit and delete for my posts; chat, report and block for others.
  */
 export function PostMenu({ post, onClose, onGone }: Props) {
   const [step, setStep] = useState<'menu' | 'delete' | 'report' | 'block'>('menu');
@@ -56,12 +55,19 @@ export function PostMenu({ post, onClose, onGone }: Props) {
     router.push({ pathname: '/new-post', params: { id: post.id } });
   }
 
+  function chat() {
+    if (!post) return;
+    close();
+    router.push({ pathname: '/conversation/[id]', params: { id: 'new', postId: post.id } });
+  }
+
   const actions: SheetAction[] = post?.isMine
     ? [
         { icon: 'create-outline', label: 'Edit post', onPress: edit },
         { icon: 'trash-outline', label: 'Delete post', danger: true, onPress: () => setStep('delete') },
       ]
     : [
+        { icon: 'chatbubble-outline', label: 'Chat privately', onPress: chat },
         { icon: 'flag-outline', label: 'Report post', danger: true, onPress: () => setStep('report') },
         {
           icon: 'ban-outline',
@@ -85,7 +91,11 @@ export function PostMenu({ post, onClose, onGone }: Props) {
         onConfirm={remove}
         onCancel={close}
       />
-      <ReportDialog post={step === 'report' ? post : null} onClose={close} onBlock={() => setStep('block')} />
+      <ReportDialog
+        target={post && step === 'report' ? { kind: 'post', id: post.id, personName: post.author.displayName } : null}
+        onClose={close}
+        onBlock={() => setStep('block')}
+      />
       <BlockDialog person={post && step === 'block' ? post.author : null} onCancel={close} onBlocked={gone} />
     </>
   );

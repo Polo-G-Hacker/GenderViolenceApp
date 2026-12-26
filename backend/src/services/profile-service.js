@@ -14,7 +14,7 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  * @param deps.blocks the block service (services/block-service.js). Needed for exportData and deleteAccount.
  * @param deps.devices the device service (services/device-service.js): sign-in history.
  * @param deps.notifications the bell. Needed for deleteAccount.
- * @param deps.posts, deps.comments, deps.reports what the user shared. Needed for exportData and deleteAccount.
+ * @param deps.posts, deps.comments, deps.reports, deps.conversations what the user shared. Needed for exportData and deleteAccount.
  */
 export function createProfileService({
   auth,
@@ -26,6 +26,7 @@ export function createProfileService({
   comments,
   reports,
   notifications,
+  conversations,
   now = () => new Date(),
 }) {
   const users = db.collection('users');
@@ -75,12 +76,12 @@ export function createProfileService({
       posts: posts ? await posts.listMine(uid) : [],
       comments: comments ? await comments.exportFor(uid) : [],
       reports: reports ? await reports.exportFor(uid) : [],
-      // TODO(chat): add the user's messages here.
+      messages: conversations ? await conversations.exportFor(uid) : [],
     };
   }
 
   /**
-   * Deletes the account after checking the password: posts, comments, verification codes, blocks,
+   * Deletes the account after checking the password: posts, comments, private chats, verification codes, blocks,
    * the profile and the sign-in account. Only an anonymous trace stays in auditLogs.
    */
   async function deleteAccount(uid, body) {
@@ -102,10 +103,10 @@ export function createProfileService({
       throw error;
     }
 
-    // TODO(chat): delete or anonymise the user's messages here.
     if (posts) await posts.removeAllFor(uid);
     if (comments) await comments.removeAllFor(uid);
     if (reports) await reports.anonymiseFor(uid);
+    if (conversations) await conversations.removeAllFor(uid);
     if (notifications) await notifications.removeAllFor(uid);
     await db.collection('otpCodes').doc(uid).delete();
     if (blocks) await blocks.removeAllFor(uid);
