@@ -1,13 +1,14 @@
 /**
  * "Share information" (Stitch), opened by the + button of the Home tab.
  * With ?id=<post id> it edits that post instead.
- * TODO: photos, video and audio, once Firebase Storage is set up.
+ * Photos and videos are sent when the person taps Share, before the post itself.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { MediaPicker } from '@/components/media-picker';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -18,11 +19,12 @@ import { AREAS, CITIES } from '@/constants/areas';
 import { POST_CATEGORIES, POST_TEXT_MAX, POST_TITLE_MAX, type PostCategory } from '@/constants/posts';
 import { Brand, Spacing, Type } from '@/constants/theme';
 import { ApiError } from '@/services/api-client';
+import { UPLOAD_CANCELLED, UPLOAD_REFUSED, uploadMedia, type MediaDraft } from '@/services/media-service';
 import { createPost, getPost, updatePost } from '@/services/posts-service';
 import { dayLabel, getMyProfile } from '@/services/profile-service';
 import { atTime, clockTime } from '@/utils/time';
 
-type Field = 'category' | 'title' | 'text' | 'city' | 'neighbourhood' | 'happenedAt';
+type Field = 'category' | 'title' | 'text' | 'city' | 'neighbourhood' | 'happenedAt' | 'media';
 type Errors = Partial<Record<Field | 'form', string>>;
 
 const DAYS_OFFERED = 90;
@@ -39,6 +41,14 @@ export default function NewPostScreen() {
   const [day, setDay] = useState(() => new Date());
   const [time, setTime] = useState(() => clockTime(new Date()));
   const [sensitive, setSensitive] = useState(false);
+  const [media, setMedia] = useState<MediaDraft[]>([]);
+  /** "Sending 1 of 3 · 40%", while files are sent. */
+  const [progress, setProgress] = useState<string>();
+  /** Files already sent (key -> id), so that trying again doesn't send them twice. */
+  const sent = useRef(new Map<string, string>());
+  /** Stops the sending: with Cancel, or when the person leaves the page. */
+  const sendingControl = useRef<AbortController>(null);
+  useEffect(() => () => sendingControl.current?.abort(), []);
   const [errors, setErrors] = useState<Errors>({});
   const [sending, setSending] = useState(false);
 
@@ -67,6 +77,15 @@ export default function NewPostScreen() {
         setDay(new Date(post.happenedAt));
         setTime(clockTime(new Date(post.happenedAt)));
         setSensitive(post.sensitive);
+        setMedia(
+          post.media.map(({ id: fileId, kind, previewUrl, seconds }) => ({
+            key: fileId,
+            kind,
+            previewUri: previewUrl,
+            seconds,
+            uploadedId: fileId,
+          })),
+        );
       } else {
         // Start with the person's own area. They can still choose it by hand if this fails.
         const profile = await getMyProfile().catch(() => null);
@@ -88,6 +107,28 @@ export default function NewPostScreen() {
     setErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
   }
 
+  /** Sends the files that were not sent yet, one after the other. Returns the ids of all of them. */
+  async function sendMedia(signal: AbortSignal) {
+    const waiting = media.filter((item) => !item.uploadedId && !sent.current.has(item.key));
+    for (const [index, item] of waiting.entries()) {
+      const show = (share: number) =>
+        setProgress(`Sending ${index + 1} of ${waiting.length} · ${Math.round(share * 100)}%`);
+      show(0);
+      try {
+        sent.current.set(item.key, await uploadMedia(item, show, signal));
+      } catch (problem) {
+        if (!(problem instanceof ApiError) || problem.code !== UPLOAD_REFUSED) throw problem;
+        const which = `${item.kind === 'video' ? 'Video' : 'Photo'} ${media.indexOf(item) + 1}`;
+        throw new ApiError(problem.message, problem.code, problem.status, {
+          media: `${which} couldn't be added. Remove it and try another one.`,
+        });
+      }
+    }
+    // Cancelled between two files: the post must not be shared.
+    if (signal.aborted) throw new ApiError('Cancelled.', UPLOAD_CANCELLED, 0);
+    return media.map((item) => item.uploadedId ?? sent.current.get(item.key)!);
+  }
+
   async function handleShare() {
     const happenedAt = atTime(day, time);
     const nextErrors: Errors = {
@@ -102,13 +143,29 @@ export default function NewPostScreen() {
     if (!category || Object.values(nextErrors).some(Boolean)) return;
 
     setSending(true);
+    const control = new AbortController();
+    sendingControl.current = control;
     try {
-      const input = { category, title, text, city, neighbourhood, sensitive, happenedAt: happenedAt.toISOString() };
+      const input = {
+        category,
+        title,
+        text,
+        city,
+        neighbourhood,
+        sensitive,
+        happenedAt: happenedAt.toISOString(),
+        media: await sendMedia(control.signal),
+      };
+      setProgress(undefined);
       if (id) await updatePost(id, input);
       else await createPost(input);
       router.back(); // the feed reloads by itself
     } catch (problem) {
-      if (problem instanceof ApiError) {
+      setProgress(undefined);
+      if (problem instanceof ApiError && problem.code === UPLOAD_CANCELLED) {
+        // Their own choice: the form stays as it was.
+      } else if (problem instanceof ApiError) {
+        if (problem.fields.media && problem.code !== UPLOAD_REFUSED) sent.current.clear(); // the server doesn't have them: send them again
         setErrors({ ...problem.fields, form: Object.keys(problem.fields).length ? undefined : problem.message });
       } else {
         setErrors({ form: 'Something went wrong. Please try again.' });
@@ -177,6 +234,16 @@ export default function NewPostScreen() {
                 </Text>
               </View>
 
+              <MediaPicker
+                items={media}
+                onChange={(items) => {
+                  setMedia(items);
+                  clear('media');
+                }}
+                disabled={sending}
+                error={errors.media}
+              />
+
               <View style={styles.group}>
                 <View style={styles.row}>
                   <SelectField
@@ -242,6 +309,16 @@ export default function NewPostScreen() {
 
           {loaded && (
             <View style={styles.send}>
+              {!!progress && (
+                <View style={styles.progressRow}>
+                  <Text style={styles.progress} accessibilityLiveRegion="polite">
+                    {progress}
+                  </Text>
+                  <Pressable onPress={() => sendingControl.current?.abort()} hitSlop={12} accessibilityRole="button">
+                    <Text style={styles.cancel}>Cancel</Text>
+                  </Pressable>
+                </View>
+              )}
               <Button title={id ? 'Save changes' : 'Share with community'} onPress={handleShare} loading={sending} />
               <Text style={styles.notice}>
                 All SafeVoice members can see your post, with your short name. False reports may lead to account
@@ -269,5 +346,8 @@ const styles = StyleSheet.create({
   hint: { ...Type.bodySm, color: Brand.textMuted },
   error: { ...Type.bodySm, color: Brand.error },
   send: { gap: 12 },
+  progressRow: { flexDirection: 'row', justifyContent: 'center', gap: Spacing.three },
+  progress: { ...Type.labelMd, color: Brand.text },
+  cancel: { ...Type.labelMd, color: Brand.primary },
   notice: { ...Type.bodySm, color: Brand.textMuted, textAlign: 'center' },
 });

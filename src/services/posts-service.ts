@@ -2,6 +2,17 @@
 import type { PostCategory } from '@/constants/posts';
 import { deleteJson, getJson, patchJson, postJson } from '@/services/api-client';
 
+/** A photo or video of a post. `previewUrl` is a small picture of it. Sizes can be unknown. */
+export type PostMedia = {
+  id: string;
+  kind: 'image' | 'video';
+  url: string;
+  previewUrl: string;
+  width: number | null;
+  height: number | null;
+  seconds: number | null;
+};
+
 export type Post = {
   id: string;
   /** Short name, e.g. "Paul E." */
@@ -15,6 +26,7 @@ export type Post = {
   /** The author asked to hide the text until the reader taps. */
   sensitive: boolean;
   commentCount: number;
+  media: PostMedia[];
   /** ISO dates */
   happenedAt: string;
   createdAt: string;
@@ -24,7 +36,10 @@ export type Post = {
 export type PostInput = Pick<
   Post,
   'title' | 'text' | 'category' | 'city' | 'neighbourhood' | 'happenedAt' | 'sensitive'
->;
+> & {
+  /** Ids of the photos and videos, in the order to show them (see uploadMedia in media-service.ts). */
+  media: string[];
+};
 
 /** `q`: words to search in the title, text and place. */
 export type FeedFilters = { q?: string; city?: string; neighbourhood?: string; category?: PostCategory };

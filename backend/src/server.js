@@ -12,10 +12,12 @@ import { createRequireAuth } from './middleware/require-auth.js';
 import { createAccountService } from './services/account-service.js';
 import { createAuditService } from './services/audit-service.js';
 import { createBlockService } from './services/block-service.js';
+import { createCloudinaryService } from './services/cloudinary-service.js';
 import { createCommentsService } from './services/comments-service.js';
 import { createConversationsService } from './services/conversations-service.js';
 import { createDeviceService } from './services/device-service.js';
 import { sendOtpEmail, sendSignInAlertEmail } from './services/email-service.js';
+import { createMediaService } from './services/media-service.js';
 import { createNotificationsService } from './services/notifications-service.js';
 import { createOtpService } from './services/otp-service.js';
 import { createPasswordVerifier } from './services/password-service.js';
@@ -30,7 +32,9 @@ const devices = createDeviceService({ db, sendSignInAlert: sendSignInAlertEmail 
 const accounts = createAccountService({ auth, db, otp, verifyPassword, devices });
 
 const blocks = createBlockService({ db });
-const posts = createPostsService({ db, blocks });
+const hasCloudinary = Object.values(config.cloudinary).every(Boolean);
+const media = createMediaService({ db, cloudinary: hasCloudinary ? createCloudinaryService(config.cloudinary) : null });
+const posts = createPostsService({ db, blocks, media });
 const notifications = createNotificationsService({ db, posts, blocks });
 const comments = createCommentsService({ db, posts, blocks, notifications, increment: FieldValue.increment });
 const reports = createReportsService({ db, posts, increment: FieldValue.increment });
@@ -48,6 +52,7 @@ const profiles = createProfileService({
   notifications,
   conversations,
   savedPosts,
+  media,
 });
 const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
@@ -64,6 +69,7 @@ const app = createApp({
   notifications,
   conversations,
   savedPosts,
+  media,
 });
 
 app.listen(config.port, '0.0.0.0', () => {
@@ -71,8 +77,11 @@ app.listen(config.port, '0.0.0.0', () => {
   for (const { name, address } of localAddresses()) {
     console.log(`  http://${address}:${config.port}   [${name}]`);
   }
+  if (!hasCloudinary) console.log('  Photos and videos are off: add the CLOUDINARY_ lines to backend/.env');
   console.log("  Use the address of your Wi-Fi adapter in the app's .env.local");
 });
+
+media.emptyTrash().catch((error) => console.error('[MEDIA_TRASH]', error.message));
 
 function localAddresses() {
   return Object.entries(networkInterfaces()).flatMap(([name, nets]) =>

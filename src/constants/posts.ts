@@ -16,3 +16,6 @@ export function categoryLabel(category: PostCategory) {
 /** Same limits as the backend. */
 export const POST_TITLE_MAX = 100;
 export const POST_TEXT_MAX = 1000;
+/** Photos and videos in one post. */
+export const MEDIA_MAX = 4;
+export const VIDEO_SECONDS_MAX = 30;

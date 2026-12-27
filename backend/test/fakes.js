@@ -144,3 +144,28 @@ export function createFakeAuth() {
     },
   };
 }
+
+/** Stands in for services/cloudinary-service.js. `files`: publicId -> what is stored; `down`: it doesn't answer. */
+export function createFakeCloudinary() {
+  const files = new Map();
+  const fake = {
+    files,
+    down: false,
+    signUpload: ({ kind, publicId }) => ({ url: `https://cloudinary.test/${kind}`, fields: { public_id: publicId } }),
+    /** What the phone does between "ask for an upload" and "share the post". */
+    receive(upload, file = {}) {
+      const publicId = upload.fields.public_id;
+      files.set(publicId, {
+        url: `https://res.cloudinary.com/demo/image/upload/v1/${publicId}.jpg`, width: 1200, height: 900, seconds: null, ...file,
+      });
+    },
+    async describe({ publicId }) {
+      return files.get(publicId) ?? null;
+    },
+    async destroy({ publicId }) {
+      if (fake.down) throw new Error('Cloudinary is down');
+      files.delete(publicId);
+    },
+  };
+  return fake;
+}

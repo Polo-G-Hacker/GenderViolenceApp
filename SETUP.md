@@ -89,6 +89,7 @@ The backend needs secret keys. They are **never** on GitHub. Ask a teammate who 
 | `BREVO_API_KEY` | The key that sends emails (starts with `xkeysib-`) |
 | `FIREBASE_WEB_API_KEY` | The `apiKey` value of the Firebase config (not secret, but needed) |
 | `BREVO_SENDER_EMAIL` | `safevoice57@gmail.com` |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | The Cloudinary account that keeps photos and videos. Without them everything else works |
 
 **Where to keep the key file:** in a folder **outside** the project, for example:
 
@@ -139,6 +140,9 @@ BREVO_SENDER_EMAIL=safevoice57@gmail.com
 BREVO_SENDER_NAME=SafeVoice
 SUPPORT_EMAIL=safevoice57@gmail.com
 EMAIL_LOGO_URL=https://raw.githubusercontent.com/Polo-G-Hacker/GenderViolenceApp/dev/backend/assets/email/safevoice-logo.png
+CLOUDINARY_CLOUD_NAME=the-cloud-name
+CLOUDINARY_API_KEY=123456789012345
+CLOUDINARY_API_SECRET=the-secret-your-teammate-gave-you
 ```
 
 Save and close. Check Git ignores it — `.env` must **not** appear in:

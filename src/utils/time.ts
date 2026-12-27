@@ -36,3 +36,8 @@ export function atTime(day: Date, time: string) {
   const [hours, minutes] = time.split(':').map(Number);
   return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, minutes);
 }
+
+/** 75 seconds -> "1:15" */
+export function videoLength(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

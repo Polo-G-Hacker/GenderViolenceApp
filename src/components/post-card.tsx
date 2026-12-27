@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { categoryLabel } from '@/constants/posts';
+import { MediaGallery, MediaPreview } from '@/components/post-media';
 import { Brand, Radius, Shadow, Spacing, Type } from '@/constants/theme';
 import { useIsSaved } from '@/hooks/use-saved-ids';
 import type { Post } from '@/services/posts-service';
@@ -82,9 +83,15 @@ export function PostCard({ post, onMenu, onOpen, full = false }: Props) {
           <Text style={styles.text} numberOfLines={full ? undefined : 2}>
             {post.text}
           </Text>
+          {!full && post.media.length > 0 && (
+            <View style={styles.preview}>
+              <MediaPreview media={post.media} />
+            </View>
+          )}
           {full && <Text style={styles.muted}>Happened: {whenShort(post.happenedAt)}</Text>}
         </Pressable>
       )}
+      {full && !hidden && <MediaGallery media={post.media} />}
 
       {!full && (
         <Pressable
@@ -173,6 +180,7 @@ const styles = StyleSheet.create({
   },
   coverText: { ...Type.labelMd, color: Brand.text },
   body: { gap: Spacing.one },
+  preview: { marginTop: Spacing.two },
   title: { ...Type.titleMd, color: Brand.text },
   text: { ...Type.bodyMd, color: Brand.text },
   footer: {

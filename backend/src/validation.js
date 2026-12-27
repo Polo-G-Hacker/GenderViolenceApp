@@ -135,6 +135,9 @@ export const POST_CATEGORIES = ['gbv', 'kidnapping', 'alert', 'safety_tip'];
 
 const CLOCK_TOLERANCE_MS = 5 * 60 * 1000; // a phone's clock can be a little fast
 
+/** Photos and videos in one post. Same limit as the app. */
+const MAX_MEDIA = 4;
+
 /** Each check returns { value } or { error }. */
 const POST_CHECKS = {
   title: (value) => textBetween(value, 3, 100, 'Write a short title (3 to 100 characters).'),
@@ -149,6 +152,14 @@ const POST_CHECKS = {
     return { value: date };
   },
   sensitive: (value) => (typeof value === 'boolean' ? { value } : { error: 'Choose yes or no.' }),
+  media: (value) => {
+    const valid =
+      Array.isArray(value) &&
+      value.length <= MAX_MEDIA &&
+      value.every((id) => typeof id === 'string' && /^[\w-]{1,64}$/.test(id)) &&
+      new Set(value).size === value.length;
+    return valid ? { value } : { error: `Add up to ${MAX_MEDIA} photos or videos.` };
+  },
 };
 
 function textBetween(raw, min, max, error) {
@@ -170,9 +181,9 @@ function checkPostFields(names, body, now) {
   return values;
 }
 
-/** Everything is required, except `sensitive` (false when not sent). */
+/** Everything is required, except `sensitive` (false when not sent) and `media` (the ids of uploaded files). */
 export function validateNewPost(body, now) {
-  return checkPostFields(Object.keys(POST_CHECKS), { sensitive: false, ...body }, now);
+  return checkPostFields(Object.keys(POST_CHECKS), { sensitive: false, media: [], ...body }, now);
 }
 
 /** Every field is optional, but at least one must be sent. */
@@ -180,6 +191,14 @@ export function validatePostUpdate(body, now) {
   const sent = Object.keys(POST_CHECKS).filter((name) => body[name] !== undefined);
   if (sent.length === 0) throw new HttpError(400, 'VALIDATION', 'Nothing to change.');
   return checkPostFields(sent, body, now);
+}
+
+/** The kind of file the app wants to upload (see services/media-service.js). */
+export function validateNewUpload(body) {
+  if (body.kind !== 'image' && body.kind !== 'video') {
+    throw new HttpError(400, 'VALIDATION', 'Choose a photo or a video.');
+  }
+  return { kind: body.kind };
 }
 
 export function validateNewComment(body) {

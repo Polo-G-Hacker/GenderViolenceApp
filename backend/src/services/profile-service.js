@@ -15,6 +15,7 @@ const PUBLIC_FIELDS = ['fullName', 'email', 'phone', 'city', 'neighbourhood', 'r
  * @param deps.devices the device service (services/device-service.js): sign-in history.
  * @param deps.notifications the bell. Needed for deleteAccount.
  * @param deps.posts, deps.comments, deps.reports, deps.conversations, deps.savedPosts what the user shared. Needed for exportData and deleteAccount.
+ * @param deps.media photos and videos. Needed for deleteAccount.
  */
 export function createProfileService({
   auth,
@@ -28,6 +29,7 @@ export function createProfileService({
   notifications,
   conversations,
   savedPosts,
+  media,
   now = () => new Date(),
 }) {
   const users = db.collection('users');
@@ -111,6 +113,7 @@ export function createProfileService({
     }
 
     if (posts) await posts.removeAllFor(uid);
+    if (media) await media.removeAllFor(uid);
     if (comments) await comments.removeAllFor(uid);
     if (reports) await reports.anonymiseFor(uid);
     if (conversations) await conversations.removeAllFor(uid);

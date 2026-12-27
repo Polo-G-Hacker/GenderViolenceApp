@@ -8,6 +8,7 @@ import { HttpError } from './errors.js';
 import { createAdminRouter } from './routes/admin-routes.js';
 import { createAuthRouter } from './routes/auth-routes.js';
 import { createConversationsRouter } from './routes/conversations-routes.js';
+import { createMediaRouter } from './routes/media-routes.js';
 import { createMeRouter } from './routes/me-routes.js';
 import { createNotificationsRouter } from './routes/notifications-routes.js';
 import { createPostsRouter } from './routes/posts-routes.js';
@@ -24,6 +25,7 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.notifications the bell of the Home tab (services/notifications-service.js)
  * @param deps.conversations the private chat (services/conversations-service.js)
  * @param deps.savedPosts   posts a member saved (services/saved-posts-service.js)
+ * @param deps.media        photos and videos of posts (services/media-service.js)
  */
 export function createApp({
   accounts,
@@ -37,6 +39,7 @@ export function createApp({
   notifications,
   conversations,
   savedPosts,
+  media,
 }) {
   const app = express();
   app.disable('x-powered-by');
@@ -46,6 +49,7 @@ export function createApp({
   app.use('/auth', createAuthRouter(accounts));
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
   if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports, savedPosts }));
+  if (media && requireAuth) app.use('/media', createMediaRouter({ requireAuth, media }));
   if (notifications && requireAuth) app.use('/notifications', createNotificationsRouter({ requireAuth, notifications }));
   if (conversations && requireAuth) app.use('/conversations', createConversationsRouter({ requireAuth, conversations }));
   if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));

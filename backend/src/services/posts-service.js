@@ -1,13 +1,16 @@
 /**
  * Community posts, in the `posts` collection:
  *   posts/{id} = { authorUid, title, text, category, city, neighbourhood, happenedAt,
- *                  sensitive, status, commentCount, reportCount, createdAt, updatedAt }
+ *                  sensitive, status, commentCount, reportCount, media, removedMedia, createdAt, updatedAt }
  * status: 'published' (everyone sees it) | 'deleted' (by its author, kept for admins because it
  * was reported) | 'removed' (by an admin). Only 'published' posts leave this service.
+ * media: [{ id, kind: 'image' | 'video', publicId, url, width, height, seconds }], the files are in Cloudinary.
+ * removedMedia: files the author took out of a post that was already reported, kept for admins.
  */
 import { HttpError } from '../errors.js';
 import { validateNewPost, validatePostFilters, validatePostUpdate } from '../validation.js';
 import { shortName } from './block-service.js';
+import { previewUrl } from './cloudinary-service.js';
 
 /** Posts read from Firestore at a time, and the most batches read for one page of the feed. */
 const BATCH_SIZE = 50;
@@ -17,16 +20,21 @@ const MAX_BATCHES = 6;
 const TOP_POSTS = 5;
 const TOP_DAYS = 7;
 
-/** @param deps.blocks the block service: people who blocked each other don't see each other's posts */
-export function createPostsService({ db, blocks, now = () => new Date() }) {
+/**
+ * @param deps.blocks the block service: people who blocked each other don't see each other's posts
+ * @param deps.media  the media service: photos and videos
+ */
+export function createPostsService({ db, blocks, media, now = () => new Date() }) {
   const posts = db.collection('posts');
   /** What belongs to a post, and goes away with it. */
   const attached = [db.collection('comments'), db.collection('reports')];
 
   async function create(uid, body) {
     const input = validateNewPost(body, now());
+    const files = await collectNew(uid, input.media);
     const { id } = await posts.add({
       ...input,
+      media: files,
       authorUid: uid, // always the signed-in person, never what the app sends
       status: 'published',
       commentCount: 0,
@@ -34,6 +42,7 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
       createdAt: now(),
       updatedAt: null,
     });
+    if (files.length > 0) await media.release(input.media);
     return get(uid, id);
   }
 
@@ -162,17 +171,43 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
   }
 
   async function update(uid, id, body) {
-    await findOwn(uid, id);
+    const post = (await findOwn(uid, id)).data();
     const changes = validatePostUpdate(body, now());
-    await posts.doc(id).update({ ...changes, updatedAt: now() });
+    if (changes.media) await updateWithMedia(uid, id, post, changes);
+    else await posts.doc(id).update({ ...changes, updatedAt: now() });
     return get(uid, id);
+  }
+
+  /** `changes.media` lists the ids to keep and the new ones, in the order to show them. */
+  async function updateWithMedia(uid, id, post, changes) {
+    const before = post.media ?? [];
+    const newIds = changes.media.filter((fileId) => !before.some((file) => file.id === fileId));
+    const files = [...before, ...(await collectNew(uid, newIds))];
+    const removed = before.filter((file) => !changes.media.includes(file.id));
+    const reported = post.reportCount > 0;
+
+    await posts.doc(id).update({
+      ...changes,
+      media: changes.media.map((fileId) => files.find((file) => file.id === fileId)),
+      // Like the text in a report: harmful files can't be hidden before an admin has seen them.
+      ...(reported && removed.length > 0 ? { removedMedia: [...(post.removedMedia ?? []), ...removed] } : {}),
+      updatedAt: now(),
+    });
+    if (newIds.length > 0) await media.release(newIds);
+    if (!reported && removed.length > 0) await media.remove(removed);
+  }
+
+  async function collectNew(uid, ids) {
+    if (ids.length === 0) return [];
+    if (!media) throw new HttpError(503, 'MEDIA_OFF', "Photos and videos can't be added right now.");
+    return media.collect(uid, ids);
   }
 
   /** A reported post stays readable by admins, so harmful content can't be hidden before review. */
   async function remove(uid, id) {
     const post = (await findOwn(uid, id)).data();
     if (post.reportCount > 0) await posts.doc(id).update({ status: 'deleted', deletedAt: now() });
-    else await deleteForGood(id);
+    else await deleteForGood(id, post);
     return { deleted: true };
   }
 
@@ -181,13 +216,15 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
     for (;;) {
       const { docs } = await posts.where('authorUid', '==', uid).limit(200).get();
       if (docs.length === 0) return;
-      await Promise.all(docs.map((doc) => deleteForGood(doc.id)));
+      await Promise.all(docs.map((doc) => deleteForGood(doc.id, doc.data())));
     }
   }
 
   /** Post first, so nobody can add a comment while the old ones are being deleted. */
-  async function deleteForGood(id) {
+  async function deleteForGood(id, post) {
     await posts.doc(id).delete();
+    const files = [...(post.media ?? []), ...(post.removedMedia ?? [])];
+    if (media && files.length > 0) await media.remove(files);
     for (const collection of attached) {
       let docs;
       do {
@@ -233,6 +270,15 @@ export function createPostsService({ db, blocks, now = () => new Date() }) {
         neighbourhood: post.neighbourhood,
         sensitive: post.sensitive,
         commentCount: post.commentCount,
+        media: (post.media ?? []).map(({ id, kind, url, width, height, seconds }) => ({
+          id,
+          kind,
+          url,
+          previewUrl: previewUrl({ kind, url }),
+          width,
+          height,
+          seconds,
+        })),
         happenedAt: toDate(post.happenedAt).toISOString(),
         createdAt: toDate(post.createdAt).toISOString(),
         updatedAt: post.updatedAt ? toDate(post.updatedAt).toISOString() : null,
