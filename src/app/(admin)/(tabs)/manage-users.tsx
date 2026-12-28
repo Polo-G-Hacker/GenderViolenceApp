@@ -3,7 +3,7 @@
  * Data: GET /admin/users.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,7 +27,11 @@ function joinedOn(iso: string) {
 function MemberCard({ member }: { member: Member }) {
   const active = member.status === 'active';
   return (
-    <View style={styles.card}>
+    <Pressable
+      onPress={() => router.push({ pathname: '/member-details', params: { uid: member.uid } })}
+      accessibilityRole="button"
+      accessibilityLabel={`See details of ${member.fullName}`}
+      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
       <View style={styles.top}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initials(member.fullName)}</Text>
@@ -51,7 +55,7 @@ function MemberCard({ member }: { member: Member }) {
         </Text>
         {member.reportCount !== null && <Text style={styles.reports}>{member.reportCount} reports</Text>}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -205,6 +209,7 @@ const styles = StyleSheet.create({
     borderColor: Brand.border,
     backgroundColor: Brand.white,
   },
+    cardPressed: { backgroundColor: Brand.surfaceSubtle },
   top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
     width: 40,
