@@ -9,9 +9,12 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PageHeader } from '@/components/page-header';
+import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/dialog';
 import type { IconName } from '@/components/ui/text-field';
 import { Brand, Radius, Spacing, Type } from '@/constants/theme';
-import { listMembers, type Member } from '@/services/admin-service';
+import { listMembers, setMemberStatus, type Member } from '@/services/admin-service';
+import { ApiError } from '@/services/api-client';
 import { formatPhone, initials } from '@/services/profile-service';
 
 type Detail = { icon: IconName; label: string; value: string };
@@ -41,6 +44,9 @@ export default function MemberDetailsScreen() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
   const [member, setMember] = useState<Member | null>(null);
   const [error, setError] = useState<string>();
+  const [confirming, setConfirming] = useState(false); // is the pop-up open?
+  const [sending, setSending] = useState(false);
+  const [actionError, setActionError] = useState<string>();
 
   useFocusEffect(
     useCallback(() => {
@@ -55,6 +61,25 @@ export default function MemberDetailsScreen() {
   );
 
   const active = member?.status === 'active';
+
+  function closeDialog() {
+    setConfirming(false);
+    setActionError(undefined);
+  }
+
+  async function changeStatus() {
+    if (!member) return;
+    setSending(true);
+    setActionError(undefined);
+    try {
+      setMember(await setMemberStatus(member.uid, active ? 'deactivated' : 'active'));
+      closeDialog();
+    } catch (problem) {
+      setActionError(problem instanceof ApiError ? problem.message : 'Something went wrong. Please try again.');
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
@@ -86,6 +111,32 @@ export default function MemberDetailsScreen() {
           </>
         )}
       </ScrollView>
+
+      {member && (
+        <>
+          <View style={styles.footer}>
+            <Button
+              title={active ? 'Deactivate' : 'Reactivate'}
+              variant={active ? 'primary' : 'outline'}
+              onPress={() => setConfirming(true)}
+            />
+          </View>
+          <ConfirmDialog
+            visible={confirming}
+            title={`${active ? 'Deactivate' : 'Reactivate'} ${member.fullName}?`}
+            message={
+              active
+                ? "They will be signed out and won't be able to sign in until an admin reactivates their account."
+                : 'They will be able to sign in and use SafeVoice again.'
+            }
+            confirmLabel={active ? 'Deactivate' : 'Reactivate'}
+            loading={sending}
+            error={actionError}
+            onConfirm={changeStatus}
+            onCancel={closeDialog}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 }
@@ -115,4 +166,5 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: Brand.border },
   label: { ...Type.bodyMd, color: Brand.textMuted },
   value: { ...Type.labelMd, flex: 1, color: Brand.text, textAlign: 'right' },
+  footer: { padding: Spacing.four, borderTopWidth: 1, borderTopColor: Brand.border },
 });
