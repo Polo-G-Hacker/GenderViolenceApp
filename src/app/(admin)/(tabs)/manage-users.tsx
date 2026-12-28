@@ -5,12 +5,19 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Brand, Radius, Spacing, Type } from '@/constants/theme';
 import { listMembers, type Member } from '@/services/admin-service';
 import { formatPhone, initials } from '@/services/profile-service';
+import { filterMembers, type StatusFilter } from '@/utils/filter-members';
+
+const FILTERS: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'deactivated', label: 'Deactivated' },
+];
 
 /** "2026-03-12T..." -> "Mar 2026" */
 function joinedOn(iso: string) {
@@ -51,6 +58,8 @@ function MemberCard({ member }: { member: Member }) {
 export default function ManageUsersTab() {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [error, setError] = useState<string>();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState<StatusFilter>('all');
 
   // Loads the list again each time the admin opens this tab
   useFocusEffect(
@@ -67,16 +76,44 @@ export default function ManageUsersTab() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <Text style={styles.title}>Manage users</Text>
+      <View style={styles.searchBox}>
+        <Ionicons name="search-outline" size={18} color={Brand.textMuted} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search name or phone..."
+          placeholderTextColor={Brand.textMuted}
+          accessibilityLabel="Search members by name or phone"
+          autoCorrect={false}
+          style={styles.searchInput}
+        />
+      </View>
+      <View style={styles.filters}>
+        {FILTERS.map((option) => {
+          const selected = option.value === status;
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => setStatus(option.value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              style={[styles.chip, selected && styles.chipSelected]}>
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       {!!error && <Text style={styles.error}>{error}</Text>}
       {members === null ? (
         !error && <ActivityIndicator color={Brand.primary} style={styles.loading} />
       ) : (
         <FlatList
-          data={members}
+          data={filterMembers(members, search, status)}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(member) => member.uid}
           renderItem={({ item }) => <MemberCard member={item} />}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.empty}>No members yet.</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{members.length === 0 ? 'No members yet.' : 'No member matches your search.'}</Text>}
         />
       )}
     </SafeAreaView>
@@ -86,6 +123,27 @@ export default function ManageUsersTab() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Brand.white },
   title: { ...Type.headlineMd, color: Brand.text, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    marginHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Radius.field,
+    borderWidth: 1,
+    borderColor: Brand.border,
+  },
+  searchInput: { ...Type.bodyMd, flex: 1, color: Brand.text, paddingVertical: 12 },
+  filters: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  chip: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
+    borderRadius: 999,
+    backgroundColor: Brand.surfaceTint,
+  },
+  chipSelected: { backgroundColor: Brand.primary },
+  chipText: { ...Type.labelMd, color: Brand.primary },
+  chipTextSelected: { color: Brand.white },
   error: { ...Type.bodySm, color: Brand.error, paddingHorizontal: Spacing.four },
   loading: { marginTop: Spacing.six },
   list: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: 12 },
