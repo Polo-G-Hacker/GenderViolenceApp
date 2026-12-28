@@ -1,13 +1,129 @@
-import { ComingSoon } from '@/components/coming-soon';
+/**
+ * Admin > Users tab (Stitch "Manage Users"): the members' accounts, newest first.
+ * Data: GET /admin/users.
+ */
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-/** TEMPORARY admin Users tab. The admin teammate replaces this file. */
-export default function ManageUsersTab() {
+import { Brand, Radius, Spacing, Type } from '@/constants/theme';
+import { listMembers, type Member } from '@/services/admin-service';
+import { formatPhone, initials } from '@/services/profile-service';
+
+/** "2026-03-12T..." -> "Mar 2026" */
+function joinedOn(iso: string) {
+  return new Date(iso).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+}
+
+function MemberCard({ member }: { member: Member }) {
+  const active = member.status === 'active';
   return (
-    <ComingSoon
-      title="Users"
-      icon="people-outline"
-      showBack={false}
-      description="View member accounts, and activate or deactivate them. Every action is recorded in the logs."
-    />
+    <View style={styles.card}>
+      <View style={styles.top}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>{initials(member.fullName)}</Text>
+        </View>
+        <View style={styles.texts}>
+          <View style={styles.nameRow}>
+            <Text style={styles.name} numberOfLines={1}>
+              {member.fullName}
+            </Text>
+            <View style={[styles.badge, !active && styles.badgeOff]}>
+              <Text style={[styles.badgeText, !active && styles.badgeTextOff]}>{active ? 'Active' : 'Deactivated'}</Text>
+            </View>
+          </View>
+          <Text style={styles.muted}>{formatPhone(member.phone)}</Text>
+        </View>
+      </View>
+      <View style={styles.bottom}>
+        <Ionicons name="location-outline" size={14} color={Brand.primary} />
+        <Text style={[styles.muted, styles.area]}>
+          {member.neighbourhood}, {member.city} · Joined {joinedOn(member.joinedAt)}
+        </Text>
+        {member.reportCount !== null && <Text style={styles.reports}>{member.reportCount} reports</Text>}
+      </View>
+    </View>
   );
 }
+
+export default function ManageUsersTab() {
+  const [members, setMembers] = useState<Member[] | null>(null);
+  const [error, setError] = useState<string>();
+
+  // Loads the list again each time the admin opens this tab
+  useFocusEffect(
+    useCallback(() => {
+      listMembers()
+        .then((list) => {
+          setMembers(list);
+          setError(undefined);
+        })
+        .catch(() => setError("We couldn't load the members. Check your connection and try again."));
+    }, []),
+  );
+
+  return (
+    <SafeAreaView style={styles.screen} edges={['top']}>
+      <Text style={styles.title}>Manage users</Text>
+      {!!error && <Text style={styles.error}>{error}</Text>}
+      {members === null ? (
+        !error && <ActivityIndicator color={Brand.primary} style={styles.loading} />
+      ) : (
+        <FlatList
+          data={members}
+          keyExtractor={(member) => member.uid}
+          renderItem={({ item }) => <MemberCard member={item} />}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={<Text style={styles.empty}>No members yet.</Text>}
+        />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Brand.white },
+  title: { ...Type.headlineMd, color: Brand.text, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  error: { ...Type.bodySm, color: Brand.error, paddingHorizontal: Spacing.four },
+  loading: { marginTop: Spacing.six },
+  list: { paddingHorizontal: Spacing.four, paddingBottom: Spacing.four, gap: 12 },
+  empty: { ...Type.bodyMd, color: Brand.textMuted, textAlign: 'center', marginTop: Spacing.six },
+  card: {
+    gap: 12,
+    padding: Spacing.three,
+    borderRadius: Radius.button,
+    borderWidth: 1,
+    borderColor: Brand.border,
+    backgroundColor: Brand.white,
+  },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Brand.surfaceTint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { ...Type.labelMd, color: Brand.primary },
+  texts: { flex: 1, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  name: { ...Type.titleMd, color: Brand.text, flexShrink: 1 },
+  muted: { ...Type.bodySm, color: Brand.textMuted },
+  badge: { paddingHorizontal: Spacing.two, paddingVertical: 2, borderRadius: 999, backgroundColor: Brand.surfaceSubtle },
+  badgeOff: { backgroundColor: Brand.primary },
+  badgeText: { ...Type.labelSm, color: Brand.textMuted },
+  badgeTextOff: { color: Brand.white },
+  bottom: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Brand.border,
+  },
+  area: { flex: 1 },
+  reports: { ...Type.labelSm, color: Brand.primary },
+});

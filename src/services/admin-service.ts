@@ -24,3 +24,23 @@ export type MyActions = {
 export function getMyActions(): Promise<MyActions> {
   return getJson<MyActions>('/admin/me/actions', { auth: true });
 }
+/** One member in the admin "Users" tab */
+export type Member = {
+  uid: string;
+  fullName: string;
+  phone: string;
+  email: string;
+  city: string;
+  neighbourhood: string;
+  status: 'active' | 'deactivated';
+  /** ISO date */
+  joinedAt: string;
+  /** null until the posts and reports features exist */
+  postCount: number | null;
+  reportCount: number | null;
+};
+
+export async function listMembers(): Promise<Member[]> {
+  const { users } = await getJson<{ users: Member[] }>('/admin/users', { auth: true });
+  return users;
+}
