@@ -2,7 +2,7 @@
  * Admin-only calls to the backend (backend/src/routes/admin-routes.js).
  * TEAMMATES: add the Users, Posts and Logs calls here.
  */
-import { getJson } from '@/services/api-client';
+import { getJson, patchJson } from '@/services/api-client';
 
 export type AdminAction = {
   id: string;
@@ -21,6 +21,24 @@ export type MyActions = {
   actions: AdminAction[];
 };
 
+export type AuditLog = AdminAction & { actorUid: string; actorName: string; targetId: string | null };
+export type ModerationPost = {
+  id: string; authorUid: string; authorName: string; city: string; neighbourhood: string;
+  description: string; status: 'published' | 'removed'; reportCount: number; createdAt: string; updatedAt: string;
+};
+
 export function getMyActions(): Promise<MyActions> {
   return getJson<MyActions>('/admin/me/actions', { auth: true });
+}
+
+export async function getAuditLogs(): Promise<AuditLog[]> {
+  return (await getJson<{ logs: AuditLog[] }>('/admin/audit-logs', { auth: true })).logs;
+}
+
+export async function getModerationPosts(): Promise<ModerationPost[]> {
+  return (await getJson<{ posts: ModerationPost[] }>('/admin/posts', { auth: true })).posts;
+}
+
+export function moderatePost(postId: string, status: 'published' | 'removed'): Promise<{ post: ModerationPost }> {
+  return patchJson<{ post: ModerationPost }>(`/admin/posts/${encodeURIComponent(postId)}/moderation`, { status }, { auth: true });
 }

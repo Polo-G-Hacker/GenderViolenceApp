@@ -34,9 +34,11 @@ function monthKey(date) {
 
 export function createAuditService({ db, now = () => new Date() }) {
   const logs = db.collection('auditLogs');
+  const users = db.collection('users');
 
   async function record({ actorUid, action, targetId = null, summary, details = {} }) {
-    await logs.add({ actorUid, action, targetId, summary, details, at: now() });
+    const actor = await users.doc(actorUid).get();
+    await logs.add({ actorUid, actorName: actor.data()?.fullName ?? 'Administrator', action, targetId, summary, details, at: now() });
   }
 
   /** "My recent actions": this admin's latest actions and this month's counts. */
@@ -63,7 +65,20 @@ export function createAuditService({ db, now = () => new Date() }) {
     };
   }
 
-  return { record, listForActor };
+  /** Shared, read-only audit trail for administrators. */
+  async function listAll() {
+    const snapshot = await logs.limit(500).get();
+    return snapshot.docs
+      .map((doc) => {
+        const { actorUid, actorName, action, summary, at, targetId } = doc.data();
+        return { id: doc.id, actorUid, actorName: actorName ?? 'Administrator', action, category: categoryOf(action), summary: summary ?? action,
+          targetId: targetId ?? null, at: toDate(at) };
+      })
+      .sort((a, b) => b.at - a.at)
+      .map((entry) => ({ ...entry, at: entry.at.toISOString() }));
+  }
+
+  return { record, listForActor, listAll };
 }
 
 function toDate(value) {

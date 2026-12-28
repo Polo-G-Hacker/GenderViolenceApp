@@ -1,4 +1,4 @@
-# SafeVoice â€” Gender Violence and Kidnapping Alert App
+ÿþ# SafeVoice â€” Gender Violence and Kidnapping Alert App
 
 A community safety app for Cameroon: people can sign up privately, report incidents, follow alerts near their area, and get support. Built for the INP3286 course (Conception and Development of Mobile Applications), Institut Universitaire Saint Jean.
 
@@ -11,9 +11,9 @@ A community safety app for Cameroon: people can sign up privately, report incide
 | `src/` | The mobile app (Expo SDK 58, React Native, TypeScript, Expo Router) |
 | `backend/` | The API (Node.js + Express): accounts, email codes, roles |
 | `assets/` | App icons and pictures |
-| `firestore.rules` | Firestore security rules (pasted into the Firebase console) |
+| `firestore.rules` | Firestore security rules (pasted into the Firebase console|
 
-The app talks to the backend; the backend talks to **Firebase** (Authentication + Firestore) and **Brevo** (sends the verification emails). Secret keys live only on the backend, never in the app or in Git.
+The app talks to the backend; the backend talks to **Firebase** (Authentication + Firestoreand **Brevo** (sends the verification emails). Secret keys live only on the backend, never in the app or in Git.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for what every folder and file does, where to put new code, and the branch workflow.
 
@@ -40,4 +40,4 @@ npm run set-role -- someone@example.com admin
 - Keep your branch up to date: `git checkout dev && git pull`, then `git checkout your-branch && git merge dev`.
 - When a feature works, open a **pull request into `dev`**; one teammate reviews it before merging.
 - `dev` goes into `master` only when it has been tested.
-- Before `git commit`, check `git status`: `.env`, `.env.local` and key files must never appear.
+- Before `git commit`, check `git status`: `.env`, `.env.local` and key files must never appear.

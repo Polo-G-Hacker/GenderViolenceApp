@@ -15,6 +15,7 @@ import { sendOtpEmail, sendSignInAlertEmail } from './services/email-service.js'
 import { createOtpService } from './services/otp-service.js';
 import { createPasswordVerifier } from './services/password-service.js';
 import { createProfileService } from './services/profile-service.js';
+import { createPostService } from './services/post-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
@@ -24,9 +25,10 @@ const accounts = createAccountService({ auth, db, otp, verifyPassword, devices }
 const blocks = createBlockService({ db });
 const profiles = createProfileService({ auth, db, verifyPassword, blocks, devices });
 const audit = createAuditService({ db });
+const posts = createPostService({ db });
 const requireAuth = createRequireAuth(auth);
 
-createApp({ accounts, profiles, requireAuth, blocks, audit }).listen(config.port, '0.0.0.0', () => {
+createApp({ accounts, profiles, requireAuth, blocks, audit, posts }).listen(config.port, '0.0.0.0', () => {
   console.log(`SafeVoice API running on http://localhost:${config.port}`);
   for (const { name, address } of localAddresses()) {
     console.log(`  http://${address}:${config.port}   [${name}]`);
