@@ -17,5 +17,13 @@ export function createAdminRouter({ requireAuth, audit, userAdmin }) {
     router.get('/users', async (req, res) => {
     res.json({ users: await userAdmin.list() });
   });
+    router.post('/users/:uid/status', async (req, res) => {
+    const user = await userAdmin.setStatus({
+      actorUid: req.user.uid,
+      uid: req.params.uid,
+      status: req.body?.status,
+    });
+    res.json({ user });
+  });
   return router;
 }

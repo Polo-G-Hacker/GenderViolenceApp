@@ -34,3 +34,52 @@ it('sends the post and report numbers as soon as they exist', async () => {
   assert.equal(member.postCount, 14);
   assert.equal(member.reportCount, 0);
 });
+/** A fake database with one member and one admin, plus what was logged and who was signed out. */
+async function setUp() {
+  const db = createFakeDb();
+  await db.collection('users').doc('member').set(account('Paul Etoa', 'user', '2026-12-03'));
+  await db.collection('users').doc('boss').set(account('Boss', 'admin', '2026-12-01'));
+  const logged = [];
+  const signedOut = [];
+  const service = createUserAdminService({
+    db,
+    auth: { revokeRefreshTokens: async (uid) => signedOut.push(uid) },
+    audit: { record: async (entry) => logged.push(entry) },
+  });
+  const statusOf = async (uid) => (await db.collection('users').doc(uid).get()).data().status;
+  return { service, logged, signedOut, statusOf };
+}
+
+it('deactivates a member, signs them out and logs it', async () => {
+  const { service, logged, signedOut, statusOf } = await setUp();
+  const member = await service.setStatus({ actorUid: 'boss', uid: 'member', status: 'deactivated' });
+
+  assert.equal(member.status, 'deactivated');
+  assert.equal(await statusOf('member'), 'deactivated');
+  assert.deepEqual(signedOut, ['member']);
+  assert.deepEqual(logged, [
+    { actorUid: 'boss', action: 'user.deactivated', targetId: 'member', summary: 'Deactivated Paul Etoa (Akwa, Douala)' },
+  ]);
+});
+
+it('reactivates a member, and does nothing when the status is already right', async () => {
+  const { service, logged, statusOf } = await setUp();
+  await service.setStatus({ actorUid: 'boss', uid: 'member', status: 'active' });
+  assert.equal(logged.length, 0);
+
+  await service.setStatus({ actorUid: 'boss', uid: 'member', status: 'deactivated' });
+  await service.setStatus({ actorUid: 'boss', uid: 'member', status: 'active' });
+  assert.equal(await statusOf('member'), 'active');
+  assert.deepEqual(logged.map((entry) => entry.action), ['user.deactivated', 'user.reactivated']);
+});
+
+it('refuses admins, unknown people and unknown statuses', async () => {
+  const { service, logged, statusOf } = await setUp();
+  const change = (uid, status) => service.setStatus({ actorUid: 'boss', uid, status });
+
+  await assert.rejects(change('boss', 'deactivated'), { status: 403 });
+  await assert.rejects(change('nobody', 'deactivated'), { status: 404 });
+  await assert.rejects(change('member', 'deleted'), { status: 400 });
+  assert.equal(await statusOf('boss'), 'active');
+  assert.equal(logged.length, 0);
+});

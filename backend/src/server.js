@@ -26,7 +26,7 @@ const accounts = createAccountService({ auth, db, otp, verifyPassword, devices }
 const blocks = createBlockService({ db });
 const profiles = createProfileService({ auth, db, verifyPassword, blocks, devices });
 const audit = createAuditService({ db });
-const userAdmin = createUserAdminService({ db });
+const userAdmin = createUserAdminService({ db, auth, audit });
 const requireAuth = createRequireAuth(auth);
 
 createApp({ accounts, profiles, requireAuth, blocks, audit, userAdmin }).listen(config.port, '0.0.0.0', () => {
