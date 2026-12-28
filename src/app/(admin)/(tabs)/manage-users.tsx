@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand, Radius, Spacing, Type } from '@/constants/theme';
 import { listMembers, type Member } from '@/services/admin-service';
 import { formatPhone, initials } from '@/services/profile-service';
-import { filterMembers, type StatusFilter } from '@/utils/filter-members';
+import { citiesOf, filterMembers, type StatusFilter } from '@/utils/filter-members';
 
 const FILTERS: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -60,6 +60,8 @@ export default function ManageUsersTab() {
   const [error, setError] = useState<string>();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<StatusFilter>('all');
+  const [city, setCity] = useState<string | null>(null); // null = all areas
+  const [choosingCity, setChoosingCity] = useState(false);
 
   // Loads the list again each time the admin opens this tab
   useFocusEffect(
@@ -103,12 +105,42 @@ export default function ManageUsersTab() {
           );
         })}
       </View>
+      <Pressable
+        onPress={() => setChoosingCity((open) => !open)}
+        accessibilityRole="button"
+        accessibilityLabel={`Area: ${city ?? 'All areas'}`}
+        accessibilityState={{ expanded: choosingCity }}
+        style={styles.areaButton}>
+        <Ionicons name="location-outline" size={16} color={Brand.primary} />
+        <Text style={styles.areaButtonText}>{city ?? 'All areas'}</Text>
+        <Ionicons name={choosingCity ? 'chevron-up' : 'chevron-down'} size={16} color={Brand.textMuted} />
+      </Pressable>
+      {choosingCity && (
+        <View style={styles.cities}>
+          {[null, ...citiesOf(members ?? [])].map((option) => {
+            const selected = option === city;
+            return (
+              <Pressable
+                key={option ?? 'all-areas'}
+                onPress={() => {
+                  setCity(option);
+                  setChoosingCity(false);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={[styles.chip, selected && styles.chipSelected]}>
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{option ?? 'All areas'}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       {!!error && <Text style={styles.error}>{error}</Text>}
       {members === null ? (
         !error && <ActivityIndicator color={Brand.primary} style={styles.loading} />
       ) : (
         <FlatList
-          data={filterMembers(members, search, status)}
+          data={filterMembers(members, search, status, city)}
           keyboardShouldPersistTaps="handled"
           keyExtractor={(member) => member.uid}
           renderItem={({ item }) => <MemberCard member={item} />}
@@ -135,6 +167,23 @@ const styles = StyleSheet.create({
   },
   searchInput: { ...Type.bodyMd, flex: 1, color: Brand.text, paddingVertical: 12 },
   filters: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.four, paddingVertical: Spacing.three },
+  areaButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.one,
+    marginHorizontal: Spacing.four,
+    marginBottom: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
+  areaButtonText: { ...Type.labelMd, color: Brand.text },
+  cities: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.four,
+    paddingBottom: Spacing.three,
+  },
   chip: {
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.two,
