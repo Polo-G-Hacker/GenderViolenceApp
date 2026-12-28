@@ -7,13 +7,15 @@ import { Router } from 'express';
 
 import { requireAdmin } from '../middleware/require-auth.js';
 
-export function createAdminRouter({ requireAuth, audit }) {
+export function createAdminRouter({ requireAuth, audit, userAdmin }) {
   const router = Router();
   router.use(requireAuth, requireAdmin);
 
   router.get('/me/actions', async (req, res) => {
     res.json(await audit.listForActor(req.user.uid));
   });
-
+    router.get('/users', async (req, res) => {
+    res.json({ users: await userAdmin.list() });
+  });
   return router;
 }
