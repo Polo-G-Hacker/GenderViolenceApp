@@ -38,6 +38,15 @@
         {
           "locationWhenInUsePermission": "SafeVoice uses your location once to find your city and neighbourhood. Your exact position is never stored or shared."
         }
+      ],
+      "expo-video",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SafeVoice opens your photos and videos so you can add them to a post.",
+          "cameraPermission": "SafeVoice uses the camera so you can add a photo or a video to a post.",
+          "microphonePermission": "SafeVoice uses the microphone to record the sound of your video."
+        }
       ]
     ],
     "experiments": {

@@ -29,6 +29,12 @@ export const config = {
     senderEmail: required('BREVO_SENDER_EMAIL'),
     senderName: process.env.BREVO_SENDER_NAME?.trim() || 'SafeVoice',
   },
+  // Photos and videos. Without these three values the API still starts, but nobody can add files.
+  cloudinary: {
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || '',
+    apiKey: process.env.CLOUDINARY_API_KEY?.trim() || '',
+    apiSecret: process.env.CLOUDINARY_API_SECRET?.trim() || '',
+  },
   email: {
     // Shown as "Need help?" in emails, and used as the reply-to address.
     supportEmail: process.env.SUPPORT_EMAIL?.trim() || required('BREVO_SENDER_EMAIL'),

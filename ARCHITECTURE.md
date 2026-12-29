@@ -38,6 +38,7 @@ flowchart TD
 | Sign-in on the phone | Firebase JS SDK (`firebase`), session saved with AsyncStorage |
 | Backend | Node.js 22+, Express 5, `firebase-admin` |
 | Database | Cloud Firestore |
+| Photos and videos | Cloudinary (free plan). The phone sends files straight to it, with a signature made by the backend |
 | Emails | Brevo transactional email API |
 | Backend tests | Node's built-in test runner (`node --test`), with fake Firebase |
 | Design source | Google Stitch (exported HTML gives the exact colours, sizes, fonts) |
@@ -156,9 +157,15 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | **`(user)/`** | | **User area** | |
 | `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
 | `(user)/(tabs)/_layout.tsx` | — | **User tab bar**: Home · Chat · Profile | done |
-| `(user)/(tabs)/index.tsx` | `/` | Home tab — temporary dashboard | **to do: home feed** |
-| `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab — "coming soon" | **to do: private chat** |
-| `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done (counts and posts: **to do**) |
+| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, chat with / report / block others), search and notifications bell | done |
+| `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab: my private conversations, with the number of unread messages, and search | done (no attachments yet) |
+| `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done |
+| `(user)/my-posts.tsx` | `/my-posts` | All my posts and the posts I saved (`?tab=saved`), opened with "See all" in Profile | done |
+| `(user)/new-post.tsx` | `/new-post` | Share information: category, title, text, photos and videos, area, date, sensitive. With `?id=` it edits that post | done (audio: **to do**) |
+| `(user)/search.tsx` | `/search` | Search posts by word or place, in all of Cameroon | done |
+| `(user)/conversation/[id].tsx` | `/conversation/<id>` | A private conversation: read, write, report, block. `/conversation/new?postId=` opens the chat with the author of a post. Asks for new messages every 4 s while open (no Socket.io yet) | done |
+| `(user)/activity.tsx` | `/activity` | The list behind the bell: comments on my posts, new posts in my neighbourhood | done |
+| `(user)/post/[id].tsx` | `/post/<id>` | One post with its comments: read, write, delete mine, block others | done |
 | `(user)/privacy-settings.tsx` | `/privacy-settings` | Privacy and security: area (change / update from location), who can message me, show my area, change password, sign out on all devices, download my data, delete my account (password pop-up) | done |
 | `(user)/blocked-users.tsx` | `/blocked-users` | Blocked users: list, Unblock pop-up, empty state. People are blocked from chat/posts with `blockUser()` | done |
 | **`(admin)/`** | | **Admin area** | |
@@ -192,6 +199,22 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | `ui/select-field.tsx` | Dropdown that opens a bottom sheet list; `allowCustom` adds "Not in the list? Type it" | sign-up, edit profile (city, neighbourhood) |
 | `ui/checkbox.tsx` | Checkbox with text that can contain links | sign-up (terms) |
 | `ui/otp-input.tsx` | The 6 code boxes (one hidden input underneath, so paste and autofill work) | verify-otp |
+| `ui/chip.tsx` | Round choice, red when selected | Home, new post |
+| `ui/action-sheet.tsx` | Menu that slides up from the bottom, with Cancel | Home (post menu) |
+| `post-card.tsx` | One post; `full` shows the whole text | Home, post page |
+| `notification-row.tsx` | One line of the notifications list | activity |
+| `top-posts.tsx` | "Top posts near you" row | Home |
+| `post-menu.tsx` | The "..." menu of a post with its pop-ups (edit, delete, save, chat, report, block) | Home, post page, search, my posts |
+| `post-row.tsx` | One post in short | Profile |
+| `media-picker.tsx` | Choose or take up to 4 photos and videos | new post |
+| `post-media.tsx` | Photos and videos of a post: `MediaPreview` (first one, feed) and `MediaGallery` (all, post page) | post card |
+| `media-viewer.tsx` | One photo or video on the whole screen | post page |
+| `post-tabs.tsx` | "My posts / Saved" switch | Profile, my posts |
+| `comment-row.tsx` | One comment | post page |
+| `report-dialog.tsx` | "Report" pop-up for a post or a private chat: reason, details, then thank you | post menu, conversation |
+| `composer.tsx` | Box to write a comment or a message, with its send button | post page, conversation |
+| `conversation-row.tsx` | One conversation in the list | Chat |
+| `block-dialog.tsx` | "Block Paul E.?" pop-up | post menu, comments |
 | `safevoice-logo.tsx` | Red shield in a pink circle + "SafeVoice" | welcome, sign-in, dashboards |
 | `auth-header.tsx` | Back button + optional "Private & encrypted" badge | sign-up, verify-otp, legal pages |
 | `page-header.tsx` | Back button + page title | edit profile, help, change password, coming-soon pages |
@@ -214,6 +237,12 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `profile-service.ts` | `getMyProfile` (with `settings`), `updateMyProfile`, `changeMyPassword`, `updateMySettings`, `signOutEverywhere`, `exportMyData`, `deleteMyAccount` (all through `/me`), and display helpers `initials`, `memberSince`, `formatPhone` |
 | `device-service.ts` | `getThisDevice()`: a random id made once per installation + the phone's model name, sent at sign-in for "Recent sign-ins" |
 | `admin-service.ts` | Admin-only calls: `getMyActions()` (`/admin/me/actions`). **Add Users, Posts and Logs calls here** |
+| `posts-service.ts` | `listPosts`, `getPost`, `createPost`, `updatePost`, `deletePost`, `listMyPosts`, `listSavedPosts`, `listSavedIds`, `savePost`, `unsavePost` (through `/posts`). To save a post, screens call `setSaved` in `hooks/use-saved-ids.ts` |
+| `notifications-service.ts` | `listNotifications`, `markNotificationsSeen` (through `/notifications`) |
+| `chat-service.ts` | `listConversations`, `startConversation`, `getConversation`, `listOlderMessages`, `sendMessage`, `markConversationRead`, `countUnreadMessages` (through `/conversations`) |
+| `reports-service.ts` | `reportPost`, `reportConversation` and the list of reasons |
+| `media-service.ts` | `chooseFromGallery`, `openCamera`, `uploadMedia` (asks `/media/uploads` for a signature, then sends the file to Cloudinary; photos up to 10 MB, videos up to 40 MB and 30 s) |
+| `comments-service.ts` | `listComments`, `addComment`, `deleteComment` (through `/posts/:id/comments`) |
 | `block-service.ts` | `listBlockedUsers`, `blockUser(uid)`, `unblockUser(uid)` (through `/me/blocks`) and `blockedOn()` ("12 Dec 2026") |
 | `location-service.ts` | "Use my current location": GPS once, **on the phone**, to find the city and neighbourhood names. The position is never stored or sent |
 
@@ -224,8 +253,10 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `providers/auth-provider.tsx` | Follows Firebase's sign-in state and shares `{ user, role, loading }` with the whole app through `useAuth()`. The role comes from the token's custom claim (set by `npm run set-role`) |
 | `lib/firebase.ts` | Starts Firebase **once**: `auth` (with the session saved on the phone) and `db` (Firestore) |
 | `hooks/use-settings.ts` | `useSettings()`: loads the profile and settings, `save(change)` moves the switch at once and puts it back if saving fails |
+| `hooks/use-feed.ts` | `useFeed(filters)`: the posts page by page; reloads when the filters change or after a post was shared or edited |
 | `hooks/use-countdown.ts` | `useCountdown(seconds)` and `formatSeconds()`: the "Resend in 01:40" timer |
 | `utils/validation.ts` | Pure functions that return an error message or `undefined`: email, Cameroon phone (`normalizeCameroonPhone`), name, passwords. **The backend repeats the same rules** in `backend/src/validation.js` |
+| `utils/time.ts` | `timeAgo` ("2h ago"), `clockTime`, `atTime` |
 | `types/firebase-auth-rn.d.ts` | Tells TypeScript that Firebase's React Native function `getReactNativePersistence` exists |
 
 ### 5.5 `src/constants/` — fixed values
@@ -234,6 +265,7 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 |---|---|
 | `theme.ts` | **Design tokens from Stitch**: `Brand` (colours), `Radius` (corners), `Spacing`, `AppFonts`, `Type` (text styles like `Type.bodyMd`), `Shadow`. Never type a colour like `'#C62828'` in a screen: use `Brand.primary`. Add new tokens; don't rename existing ones |
 | `navigation.ts` | `STACK_OPTIONS`, used by every `Stack`: no default header, and **no swipe-to-go-back** (going back is the screen's back button or Android's Back) |
+| `posts.ts` | Post categories (keys and labels) and text limits, same as the backend |
 | `areas.ts` | Cities and neighbourhoods offered in the pickers. **Add more here** |
 | `legal.ts` | The text of the Terms of Use and Privacy Policy (draft to be reviewed) |
 | `firebase-config.ts` | Which Firebase project the app uses. These values are public by design; security comes from sign-in and `firestore.rules` |
@@ -282,7 +314,10 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 |---|---|
 | `auth-routes.js` | `POST /auth/sign-up`, `POST /auth/verify-otp`, `POST /auth/resend-otp`, `POST /auth/sign-in`, and for admin two-factor `POST /auth/verify-sign-in`, `POST /auth/resend-sign-in-code` (public: no sign-in needed) |
 | `admin-routes.js` | `GET /admin/me/actions` (behind `requireAuth` + `requireAdmin`). **Add the admin Users, Posts and Logs routes here** |
-| `me-routes.js` | `GET /me`, `PATCH /me`, `PATCH /me/settings`, `POST /me/password`, `POST /me/sign-out-everywhere`, `POST /me/sign-out-other-devices`, `GET /me/devices`, `GET /me/export`, `POST /me/delete-account`, `GET/POST /me/blocks`, `DELETE /me/blocks/:uid` (all behind `requireAuth`) |
+| `me-routes.js` | `GET /me`, `PATCH /me`, `PATCH /me/settings`, `POST /me/password`, `POST /me/sign-out-everywhere`, `POST /me/sign-out-other-devices`, `GET /me/devices`, `GET /me/activity`, `GET /me/export`, `POST /me/delete-account`, `GET/POST /me/blocks`, `DELETE /me/blocks/:uid` (all behind `requireAuth`) |
+| `posts-routes.js` | `GET /posts` (feed; optional `city`, `neighbourhood`, `category`, `limit`, `cursor`), `GET /posts/mine`, `GET/PATCH/DELETE /posts/:id`, `POST /posts`, `GET/POST /posts/:id/comments`, `DELETE /posts/:id/comments/:commentId`, `POST /posts/:id/reports`, `GET /posts/saved`, `GET /posts/saved/ids`, `POST/DELETE /posts/:id/save`, `GET /notifications`, `POST /notifications/seen` (all behind `requireAuth`) |
+| `conversations-routes.js` | `GET/POST /conversations`, `GET /conversations/unread`, `GET /conversations/:id`, `GET /conversations/:id/older`, `POST /conversations/:id/messages`, `/read` and `/reports` (all behind `requireAuth`) |
+| `media-routes.js` | `POST /media/uploads` (behind `requireAuth`): where and how the phone sends one file |
 
 ### 6.3 `src/middleware/`
 
@@ -299,6 +334,14 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `password-service.js` | Checks an email + password with Firebase's REST API (the admin SDK can't check passwords) |
 | `profile-service.js` | Read and update **your own** profile (name, phone, area — never email or role), **settings**, **change password** (checks the current one, then ends all sessions), **sign out everywhere**, **export my data**, **delete my account** (password checked; deletes codes, blocks, profile and sign-in account; leaves only an anonymous `account.deleted` log) |
 | `block-service.js` | Blocked users in `blocks/{blockerUid}_{blockedUid}`; `list` (short names like "Paul E."), `block`, `unblock`, `isBlocked(a, b)` for chat/posts, `removeAllFor(uid)` |
+| `posts-service.js` | Community posts: `create`, `list` (feed, newest first, by pages), `get`, `listMine`, `update` and `remove` (author only), `removeAllFor(uid)`. Hides posts between people who blocked each other. A **reported** post deleted by its author stays in Firestore with `status: 'deleted'` for the admins |
+| `saved-posts-service.js` | Posts a member saved: `save`, `unsave`, `list`, `listIds`. Private: nobody else sees them |
+| `media-service.js` | Photos and videos: `requestUpload` (at most 20 waiting per person), `collect` (checks the files exist), `remove` (deletes them with the post or the account, and tries again if Cloudinary doesn't answer). Files left without a post for a day are deleted at the person's next upload |
+| `cloudinary-service.js` | The only file that talks to Cloudinary: signs uploads, describes and deletes files. Files are resized and their hidden data (GPS) is removed before being stored (`fl_force_strip`: never remove it). Without the `CLOUDINARY_` lines in `.env`, the API works but files can't be added |
+| `comments-service.js` | Comments under a post: `list` (oldest first), `add`, `remove` (author only), `exportFor(uid)`, `removeAllFor(uid)`. Keeps `posts/{id}.commentCount` up to date |
+| `reports-service.js` | Reported posts: `add` (one per person and post, with a copy of the post), `exportFor(uid)`, `anonymiseFor(uid)`. **Admin teammate:** review the reports with `status: 'open'`; never show `reporterUid` to the author |
+| `notifications-service.js` | The bell: `list(uid)` (comments on my posts + posts of the last 7 days in my neighbourhood, following the user's choices), `markSeen`. Called by the comments service. No push notifications yet |
+| `conversations-service.js` | Private chat: one conversation per pair, started from a post; only its two members can open it. Checks blocks and `whoCanMessage`. Not end-to-end encrypted: never write "encrypted" in the app |
 | `role-service.js` | Sets the `admin` / `user` role (Firebase custom claim + `users/{uid}.role`) and writes an `auditLogs` entry |
 | `email-service.js` | Sends emails through Brevo: `sendOtpEmail` (sign-up or sign-in code) and `sendSignInAlertEmail` |
 | `device-service.js` | Phones used to sign in, in `signInDevices/{uid}_{deviceId}`. Emails a warning on a **new** phone (not the very first one, and only if sign-in alerts are on) |
@@ -318,6 +361,14 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `test/sign-in.test.js` | Sign-in rules and roles |
 | `test/profile.test.js` | Protected routes (401), profile read/update, change password |
 | `test/privacy.test.js` | Settings, blocked users, data export, sign out everywhere, delete account |
+| `test/saved-posts.test.js` | Saved posts and the number of comments in Profile |
+| `test/media.test.js` | Photos and videos: uploading, sharing, editing, deleting, trying again, the signature |
+| `test/posts.test.js` | Sharing, feed filters and pages, editing, deleting, blocked people, export and account deletion |
+| `test/posts-search.test.js` | Search, and "Top posts near you" (`GET /posts/top`: most commented of the last 7 days, never sensitive or reported posts) |
+| `test/comments.test.js` | Comments: reading, writing, deleting, counts, blocked people |
+| `test/conversations.test.js` | Private chat: who can read and write, unread, blocks, choices, reports |
+| `test/notifications.test.js` | The bell: comments, nearby posts, choices, read and unread |
+| `test/reports.test.js` | Reporting a post: reasons, one per person, privacy of the reporter |
 | `test/admin-security.test.js` | Admin two-factor sign-in, devices and alerts, sign out other devices, admin settings, my recent actions |
 | `test/otp-email.test.js` | Email content: no code in the subject, names escaped |
 
@@ -341,6 +392,14 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `users/{uid}` | Profile: `fullName`, `email`, `phone` (+237...), `city`, `neighbourhood`, `role`, `status`, `emailVerified`, `createdAt` | The person themselves; admins | Backend only |
 | `otpCodes/{uid}` | Hashed code, expiry, attempts | Nobody from the app | Backend only |
 | `auditLogs/{id}` | Admin actions (`role.changed`...) | Admins | Backend only |
+| `posts/{id}` | Community posts: `authorUid`, `title`, `text`, `category` (`gbv`, `kidnapping`, `alert`, `safety_tip`), `city`, `neighbourhood`, `happenedAt`, `sensitive`, `status` (`published`, `deleted`, `removed`), `commentCount`, `reportCount`, `media` (list of `id`, `kind`, `publicId`, `url`, `width`, `height`, `seconds`), `removedMedia` (files taken out of a post that was already reported, for the admins), `createdAt`, `updatedAt` | Nobody from the app (through the backend) | Backend only |
+| `mediaUploads/{id}` | Files not in a post yet (`status: 'pending'`) or still to delete from Cloudinary (`'trash'`): `uid`, `kind`, `publicId`, `createdAt` | Nobody from the app (through the backend) | Backend only |
+| `users/{uid}/savedPosts/{postId}` | Posts this member saved: `savedAt` | Nobody from the app (through the backend) | Backend only |
+| `comments/{id}` | Comments under posts: `postId`, `authorUid`, `text`, `createdAt` | Nobody from the app (through the backend) | Backend only |
+| `conversations/{uidA}_{uidB}` | Private chats: `members`, `postId`, `messageCount`, `unread`, `lastMessage`, `createdAt`; the messages are in its subcollection `messages` (`senderUid`, `text`, `createdAt`) | Nobody from the app (through the backend) | Backend only |
+| `reports/chat_{reporterUid}_{reportedUid}` | Reported chats: like a post report, with `reportedUid` and `messages` (copy of the last 20) instead of `postId` and `post` | Nobody from the app (through the backend) | Backend only |
+| `users/{uid}/notifications/{commentId}` | Comments on my posts: `type` (`comment`), `postId`, `actorUid`, `createdAt`. `users/{uid}.notificationsSeenAt` = when the list was last opened | Nobody from the app (through the backend) | Backend only |
+| `reports/{postId}_{uid}` | Reported posts: `postId`, `reporterUid` (null once that account is deleted), `reason` (`false_information`, `personal_details`, `harassment`, `graphic`, `spam`, `other`), `details`, `post` (copy of title and text), `status` (`open`), `createdAt` | Nobody from the app (through the backend) | Backend only |
 | `_healthchecks/backend` | Written by `npm run check-firebase` | — | Backend only |
 
 Every other collection is **closed** until its rules are added to `firestore.rules`.
@@ -398,7 +457,7 @@ Never edit or commit: `node_modules/`, `.expo/`, `ios/`, `android/`, `.env`, `.e
 
 7. `src/services/posts-service.ts` → `createPost(input) { return postJson('/posts', input, { auth: true }); }`
 8. `src/app/(user)/new-post.tsx` → the screen (opens on top of the tabs).
-9. Replace the temporary Home tab `src/app/(user)/(tabs)/index.tsx` with the feed, and fill the `TODO(posts teammate)` parts of `profile.tsx`.
+9. Replace the temporary Home tab `src/app/(user)/(tabs)/index.tsx` with the feed.
 10. `npx expo start` (refreshes typed routes), then `npx tsc --noEmit`.
 
 ---
