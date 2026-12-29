@@ -15,11 +15,15 @@
  *   POST   /posts/:id/save                 -> save a post
  *   DELETE /posts/:id/save                 -> remove it from my saved posts
  *   POST   /posts/:id/reports              -> report a post { reason, details }
+ * Sharing, commenting and reporting are limited per member (`limits`, middleware/rate-limit.js): 429 when it is too much.
  */
 import { Router } from 'express';
 
-export function createPostsRouter({ requireAuth, posts, comments, reports, savedPosts }) {
+const pass = (req, res, next) => next();
+
+export function createPostsRouter({ requireAuth, posts, comments, reports, savedPosts, limits = {} }) {
   const router = Router();
+  const { posts: limitPosts = pass, comments: limitComments = pass, reports: limitReports = pass } = limits;
   router.use(requireAuth);
 
   router.get('/', async (req, res) => {
@@ -57,7 +61,7 @@ export function createPostsRouter({ requireAuth, posts, comments, reports, saved
     res.json(await posts.get(req.user.uid, req.params.id));
   });
 
-  router.post('/', async (req, res) => {
+  router.post('/', limitPosts, async (req, res) => {
     res.status(201).json(await posts.create(req.user.uid, req.body ?? {}));
   });
 
@@ -74,7 +78,7 @@ export function createPostsRouter({ requireAuth, posts, comments, reports, saved
       res.json(await comments.list(req.user.uid, req.params.id));
     });
 
-    router.post('/:id/comments', async (req, res) => {
+    router.post('/:id/comments', limitComments, async (req, res) => {
       res.status(201).json(await comments.add(req.user.uid, req.params.id, req.body ?? {}));
     });
 
@@ -84,7 +88,7 @@ export function createPostsRouter({ requireAuth, posts, comments, reports, saved
   }
 
   if (reports) {
-    router.post('/:id/reports', async (req, res) => {
+    router.post('/:id/reports', limitReports, async (req, res) => {
       res.status(201).json(await reports.add(req.user.uid, req.params.id, req.body ?? {}));
     });
   }
