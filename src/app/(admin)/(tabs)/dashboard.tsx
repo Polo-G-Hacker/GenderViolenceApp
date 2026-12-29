@@ -13,6 +13,13 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { listMembers, type Member } from '@/services/admin-service';
+import {
+  getHomeOverview,
+  getHomeReport,
+  type HomeOverview,
+  type HomeReport,
+  type NameCount,
+} from '@/services/home-service';
 
 const RED = '#C62828';
 const ALL_AREAS = 'All areas';
@@ -21,6 +28,7 @@ const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const FORMATS = ['PDF', 'Excel'] as const;
 type ReportFormat = (typeof FORMATS)[number];
@@ -53,6 +61,33 @@ function monthLabel(month: Date) {
   return `${MONTHS[month.getMonth()]} ${month.getFullYear()}`;
 }
 
+/** "2026-12", the way the backend expects it */
+function monthKey(month: Date) {
+  return `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** "2026-12-29" -> "Tue" */
+function weekday(date: string) {
+  return WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
+}
+
+/** "hate_speech" -> "Hate speech" */
+function readable(text: string) {
+  const words = text.replace(/[_-]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** (1, 'post') -> "1 post", (3, 'post') -> "3 posts" */
+function plural(count: number, word: string) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+/** "Douala 4, Buea 2" */
+function listCounts(items: NameCount[]) {
+  if (items.length === 0) return 'None';
+  return items.map((item) => `${readable(item.name)} ${item.count}`).join(', ');
+}
+
 /** Counts the members who joined in this month, in this area */
 function countNewUsers(members: Member[], month: Date, area: string) {
   return members.filter((member) => {
@@ -63,6 +98,16 @@ function countNewUsers(members: Member[], month: Date, area: string) {
       (area === ALL_AREAS || member.city?.trim() === area)
     );
   }).length;
+}
+
+/** The text next to one section of the report. report is null when it could not be loaded. */
+function sectionValue(section: Section, newUsers: number, report: HomeReport | null) {
+  if (section === 'New users') return String(newUsers);
+  if (section === 'Admin actions') return 'Not available yet';
+  if (report === null) return 'Could not load';
+  if (section === 'Posts by category') return listCounts(report.postsByCategory);
+  if (section === 'Most active areas') return listCounts(report.activeAreas);
+  return `${plural(report.reports, 'report')}, ${plural(report.removedPosts, 'post')} removed`;
 }
 
 type StatCardProps = { label: string; value: string; highlight?: boolean };
@@ -89,6 +134,70 @@ function Chip({ label, selected, disabled, onPress }: ChipProps) {
     >
       <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
     </Pressable>
+  );
+}
+
+function PostsChart({ days }: { days: HomeOverview['postsPerDay'] }) {
+  const highest = Math.max(1, ...days.map((day) => day.count));
+  return (
+    <View style={styles.reportCard}>
+      <Text style={styles.reportTitle}>Posts – last 7 days</Text>
+      <View style={styles.chart}>
+        {days.map((day) => (
+          <View
+            key={day.date}
+            style={styles.chartDay}
+            accessible
+            accessibilityLabel={`${weekday(day.date)}: ${plural(day.count, 'post')}`}
+          >
+            <Text style={styles.cardLabel}>{day.count}</Text>
+            <View style={[styles.bar, { height: 4 + (day.count / highest) * 80 }]} />
+            <Text style={styles.cardLabel}>{weekday(day.date)}</Text>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function ActiveAreas({ areas }: { areas: NameCount[] }) {
+  return (
+    <View style={styles.reportCard}>
+      <Text style={styles.reportTitle}>Most active areas</Text>
+      {areas.length === 0 && <Text style={styles.note}>No posts in the last 7 days.</Text>}
+      {areas.map((area) => (
+        <View key={area.name} style={styles.rowBetween}>
+          <Text style={styles.checkText}>{area.name}</Text>
+          <Text style={styles.resultValue}>{plural(area.count, 'post')}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function NeedsReview({ items }: { items: HomeOverview['needsReview'] }) {
+  return (
+    <View style={styles.reportCard}>
+      <Text style={styles.reportTitle}>Needs review</Text>
+      {items.length === 0 && <Text style={styles.note}>Nothing to review.</Text>}
+      {items.map((item) => (
+        <View key={item.id} style={styles.reportRow}>
+          <Ionicons
+            name={item.kind === 'post' ? 'flag-outline' : 'chatbubble-outline'}
+            size={18}
+            color={RED}
+          />
+          <View style={styles.reportTexts}>
+            <Text style={styles.checkText} numberOfLines={1}>
+              {item.title || 'Post without a title'}
+            </Text>
+            <Text style={styles.cardLabel}>
+              {readable(item.reason)} · {plural(item.reportCount, 'report')}
+            </Text>
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -132,16 +241,14 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
     setLoading(true);
     try {
       const chosen = SECTIONS.filter((section) => sections.includes(section));
-      const members = chosen.includes('New users') ? await listMembers() : [];
+      const [members, homeReport] = await Promise.all([
+        listMembers(),
+        // If only this part fails, the admin still sees the new users
+        getHomeReport(monthKey(month), area === ALL_AREAS ? null : area).catch(() => null),
+      ]);
+      const newUsers = countNewUsers(members, month, area);
       setReport(
-        chosen.map((section) => ({
-          section,
-          // TODO: fill the other sections when Posts and Logs are in dev
-          value:
-            section === 'New users'
-              ? String(countNewUsers(members, month, area))
-              : 'Not available yet',
-        })),
+        chosen.map((section) => ({ section, value: sectionValue(section, newUsers, homeReport) })),
       );
     } catch {
       setError('Could not create the report. Please try again.');
@@ -299,15 +406,26 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
 
 export default function AdminDashboardScreen() {
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [home, setHome] = useState<HomeOverview | null>(null);
+  const [membersFailed, setMembersFailed] = useState(false);
+  const [homeFailed, setHomeFailed] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
 
   const loadMembers = useCallback(async () => {
     try {
       setMembers(await listMembers());
-      setFailed(false);
+      setMembersFailed(false);
     } catch {
-      setFailed(true);
+      setMembersFailed(true);
+    }
+  }, []);
+
+  const loadHome = useCallback(async () => {
+    try {
+      setHome(await getHomeOverview());
+      setHomeFailed(false);
+    } catch {
+      setHomeFailed(true);
     }
   }, []);
 
@@ -315,7 +433,8 @@ export default function AdminDashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadMembers();
-    }, [loadMembers]),
+      void loadHome();
+    }, [loadMembers, loadHome]),
   );
 
   // Every city that has at least one member, without repeats
@@ -341,22 +460,37 @@ export default function AdminDashboardScreen() {
           <Text style={styles.areaText}>{ALL_AREAS}</Text>
         </View>
 
-        {failed && (
+        {membersFailed && (
           <Pressable style={styles.errorBox} onPress={loadMembers} accessibilityRole="button">
             <Text style={styles.redText}>Could not load the users. Tap to try again.</Text>
           </Pressable>
         )}
+        {homeFailed && (
+          <Pressable style={styles.errorBox} onPress={loadHome} accessibilityRole="button">
+            <Text style={styles.redText}>
+              Could not load the posts and reports. Tap to try again.
+            </Text>
+          </Pressable>
+        )}
 
-        {/* "–" means the data does not exist yet */}
+        {/* "–" means not loaded, or not available yet */}
         <View style={styles.grid}>
           <StatCard
             label="Total users"
             value={members === null ? '–' : members.length.toLocaleString('en-US')}
           />
-          <StatCard label="New posts this week" value="–" />
-          <StatCard label="Pending reports" value="–" highlight />
-          <StatCard label="Active alerts" value="–" />
+          <StatCard label="New posts this week" value={String(home?.newPosts ?? '–')} />
+          <StatCard label="Pending reports" value={String(home?.pendingReports ?? '–')} highlight />
+          <StatCard label="Active alerts" value={String(home?.activeAlerts ?? '–')} />
         </View>
+
+        {home && (
+          <>
+            <PostsChart days={home.postsPerDay} />
+            <ActiveAreas areas={home.activeAreas} />
+            <NeedsReview items={home.needsReview} />
+          </>
+        )}
 
         <View style={styles.reportCard}>
           <View style={styles.reportRow}>
@@ -415,7 +549,12 @@ const styles = StyleSheet.create({
   cardValue: { fontSize: 24, fontWeight: '700', color: '#222222' },
   redText: { color: RED },
 
-  // Monthly report card
+  // Posts chart
+  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  chartDay: { flex: 1, alignItems: 'center', gap: 4 },
+  bar: { width: '70%', borderRadius: 4, backgroundColor: RED },
+
+  // White cards: chart, areas, needs review, monthly report
   reportCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -488,6 +627,12 @@ const styles = StyleSheet.create({
   checkText: { fontSize: 14, color: '#222222' },
   resultBox: { backgroundColor: '#FAFAFA', borderRadius: 12, padding: 14, gap: 10 },
   resultTitle: { fontSize: 15, fontWeight: '700', color: '#222222' },
-  resultValue: { fontSize: 14, fontWeight: '600', color: '#222222' },
+  resultValue: {
+    flexShrink: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#222222',
+    textAlign: 'right',
+  },
   note: { fontSize: 12, color: '#666666' },
 });

@@ -3,11 +3,13 @@
  * Only accounts with the role "user" are listed or changed: admins are not managed here.
  */
 import { HttpError } from '../errors.js';
+import { createHomeService } from './home-service.js';
 
 const MAX_USERS = 500;
 
 export function createUserAdminService({ db, auth, audit }) {
   const users = db.collection('users');
+    const home = createHomeService({ db }); // the numbers of the Home tab
 
   /** Every member, newest first. */
   async function list() {
@@ -44,7 +46,8 @@ export function createUserAdminService({ db, auth, audit }) {
     return { ...member, status };
   }
 
-  return { list, setStatus };
+  
+    return { list, setStatus, home };
 }
 
 /** Chooses, field by field, what the admin's phone receives. */
