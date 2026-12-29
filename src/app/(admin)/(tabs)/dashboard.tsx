@@ -20,6 +20,7 @@ import {
   type HomeReport,
   type NameCount,
 } from '@/services/home-service';
+import { shareReport } from '@/utils/report-file';
 
 const RED = '#C62828';
 const ALL_AREAS = 'All areas';
@@ -211,10 +212,12 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
   const [sections, setSections] = useState<Section[]>([...SECTIONS]);
   const [report, setReport] = useState<ReportLine[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [error, setError] = useState('');
 
   const isCurrentMonth = month.getTime() >= currentMonth().getTime();
-  const cannotGenerate = loading || sections.length === 0;
+  const busy = loading || sharing;
+  const cannotGenerate = busy || sections.length === 0;
 
   // An old result must not stay on screen after a choice changes
   function clearResult() {
@@ -257,6 +260,19 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
     }
   }
 
+  /** Creates the PDF or Excel file and opens the phone's share window */
+  async function download(lines: ReportLine[]) {
+    setError('');
+    setSharing(true);
+    try {
+      await shareReport({ month: monthLabel(month), area, lines }, format);
+    } catch {
+      setError('Could not create the file. Please try again.');
+    } finally {
+      setSharing(false);
+    }
+  }
+
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View style={styles.overlay}>
@@ -286,7 +302,7 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
             <View style={styles.monthBox}>
               <Pressable
                 onPress={() => moveMonth(-1)}
-                disabled={loading}
+                disabled={busy}
                 hitSlop={12}
                 accessibilityRole="button"
                 accessibilityLabel="Previous month"
@@ -296,7 +312,7 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
               <Text style={styles.monthText}>{monthLabel(month)}</Text>
               <Pressable
                 onPress={() => moveMonth(1)}
-                disabled={loading || isCurrentMonth}
+                disabled={busy || isCurrentMonth}
                 hitSlop={12}
                 accessibilityRole="button"
                 accessibilityLabel="Next month"
@@ -316,7 +332,7 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
                   key={item}
                   label={item}
                   selected={area === item}
-                  disabled={loading}
+                  disabled={busy}
                   onPress={() => {
                     setArea(item);
                     clearResult();
@@ -332,10 +348,10 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
                   key={item}
                   label={item}
                   selected={format === item}
-                  disabled={loading}
+                  disabled={busy}
                   onPress={() => {
                     setFormat(item);
-                    clearResult();
+                    setError('');
                   }}
                 />
               ))}
@@ -350,9 +366,9 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
                     key={section}
                     style={styles.checkRow}
                     onPress={() => toggleSection(section)}
-                    disabled={loading}
+                    disabled={busy}
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked, disabled: loading }}
+                    accessibilityState={{ checked, disabled: busy }}
                   >
                     <Text style={styles.checkText}>{section}</Text>
                     <Ionicons
@@ -392,9 +408,19 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
                     <Text style={styles.resultValue}>{line.value}</Text>
                   </View>
                 ))}
-                <Text style={styles.note}>
-                  This is a preview. The {format} download is not available yet.
-                </Text>
+                <Pressable
+                  style={[styles.redButton, sharing && styles.buttonDisabled]}
+                  onPress={() => download(report)}
+                  disabled={sharing}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: sharing, busy: sharing }}
+                >
+                  {sharing ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.redButtonText}>Save or share {format}</Text>
+                  )}
+                </Pressable>
               </View>
             )}
           </ScrollView>

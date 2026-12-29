@@ -47,7 +47,8 @@
           "cameraPermission": "SafeVoice uses the camera so you can add a photo or a video to a post.",
           "microphonePermission": "SafeVoice uses the microphone to record the sound of your video."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
