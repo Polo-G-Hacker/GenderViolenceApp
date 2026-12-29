@@ -369,6 +369,8 @@ When a feature works, open a **pull request into `dev`** on GitHub (base: `dev` 
 | `Missing SOMETHING. Add it to backend/.env (see .env.example).` | A line is empty or misspelled in `backend/.env` | `notepad .env` and fill it in |
 | `Could not read the Firebase key at "..."` | Wrong path in `FIREBASE_SERVICE_ACCOUNT_PATH` | Run the `cygpath -m` command from Part 4 again and paste its exact output |
 | `Brevo refused the email (HTTP 401): ... unrecognised IP address 1.2.3.4` | Brevo doesn't know your internet address | Part 4, step 4: authorise that IP in Brevo |
+| `Too many wrong passwords. For your safety, this account is locked.` | 5 wrong passwords in a row on that account | Wait 15 minutes. To unlock it sooner while testing: Firebase console → Firestore → `signInGuards` → delete the document of that account |
+| `Too many attempts. Please wait a few minutes and try again.` | Too many sign-ins, sign-ups or codes from your phone in a short time | Wait up to 15 minutes (1 hour for sign-ups), or restart the backend while testing |
 | `Brevo refused the email (HTTP 403): ... not authorized for resource "transactional.email"` | The Brevo key is read-only | In Brevo, set the key's **Transactional email** permission to **All** |
 | `Error: listen EADDRINUSE ... :4000` | The backend is already running (in another window) | Use the window that's already running, or close it with `Ctrl + C` |
 | `fetch is not defined` or odd syntax errors | Node is too old | `node -v` must be 22+. Reinstall the LTS version |

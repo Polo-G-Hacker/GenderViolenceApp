@@ -9,7 +9,9 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { auth, db } from './firebase.js';
 import { createRequireAuth } from './middleware/require-auth.js';
+import { createAuthLimits } from './middleware/rate-limit.js';
 import { createAccountService } from './services/account-service.js';
+import { createSignInGuard } from './services/sign-in-guard.js';
 import { createAuditService } from './services/audit-service.js';
 import { createBlockService } from './services/block-service.js';
 import { createCloudinaryService } from './services/cloudinary-service.js';
@@ -29,7 +31,9 @@ import { createSavedPostsService } from './services/saved-posts-service.js';
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
 const devices = createDeviceService({ db, sendSignInAlert: sendSignInAlertEmail });
-const accounts = createAccountService({ auth, db, otp, verifyPassword, devices });
+const audit = createAuditService({ db });
+const guard = createSignInGuard({ db, audit });
+const accounts = createAccountService({ auth, db, otp, verifyPassword, devices, guard });
 
 const blocks = createBlockService({ db });
 const hasCloudinary = Object.values(config.cloudinary).every(Boolean);
@@ -54,7 +58,6 @@ const profiles = createProfileService({
   savedPosts,
   media,
 });
-const audit = createAuditService({ db });
 const requireAuth = createRequireAuth(auth);
 
 const app = createApp({
@@ -70,6 +73,7 @@ const app = createApp({
   conversations,
   savedPosts,
   media,
+  authLimits: createAuthLimits(),
 });
 
 app.listen(config.port, '0.0.0.0', () => {
