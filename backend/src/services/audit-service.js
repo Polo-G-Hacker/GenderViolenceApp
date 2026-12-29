@@ -18,6 +18,7 @@ export const ACTIONS = {
   'user.deactivated': 'users',
   'user.reactivated': 'users',
   'role.changed': 'users',
+  'account.locked': 'users', // too many wrong passwords (services/sign-in-guard.js); no actor
   'report.generated': 'reports',
 };
 

@@ -26,6 +26,7 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.conversations the private chat (services/conversations-service.js)
  * @param deps.savedPosts   posts a member saved (services/saved-posts-service.js)
  * @param deps.media        photos and videos of posts (services/media-service.js)
+ * @param deps.authLimits   limits on the sign-in routes (middleware/rate-limit.js); tests may leave it out
  */
 export function createApp({
   accounts,
@@ -40,13 +41,15 @@ export function createApp({
   conversations,
   savedPosts,
   media,
+  authLimits,
 }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', 1); // on Render, req.ip is the phone's address, not the proxy's
   app.use(express.json({ limit: '20kb' }));
 
   app.get('/health', (req, res) => res.json({ ok: true }));
-  app.use('/auth', createAuthRouter(accounts));
+  app.use('/auth', createAuthRouter(accounts, authLimits));
   if (profiles && requireAuth) app.use('/me', createMeRouter({ requireAuth, profiles, blocks }));
   if (posts && requireAuth) app.use('/posts', createPostsRouter({ requireAuth, posts, comments, reports, savedPosts }));
   if (media && requireAuth) app.use('/media', createMediaRouter({ requireAuth, media }));

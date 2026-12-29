@@ -62,7 +62,7 @@ export default function NotificationsScreen() {
 
         <SettingsSection title="Activity">
           <SettingRow label="Comments on my posts" switchValue={n.comments} onSwitch={toggle('comments')} />
-          <SettingRow label="Replies to my comments" switchValue={n.replies} onSwitch={toggle('replies')} />
+          {/* "Replies to my comments" comes back when comments can have replies. */}
           <SettingRow
             label="Updates on posts I reported"
             description="When a moderator reviews a post you reported"
