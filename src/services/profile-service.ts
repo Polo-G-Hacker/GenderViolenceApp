@@ -145,3 +145,8 @@ export function formatPhone(phone: string) {
   if (digits.length !== 9) return phone;
   return `+237 ${digits[0]} ${digits.slice(1, 3)} ${digits.slice(3, 5)} ${digits.slice(5, 7)} ${digits.slice(7)}`;
 }
+
+/** How many comments I wrote, for the Profile tab. */
+export async function countMyComments(): Promise<number> {
+  return (await getJson<{ comments: number }>('/me/activity', { auth: true })).comments;
+}

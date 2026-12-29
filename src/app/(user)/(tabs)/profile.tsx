@@ -5,16 +5,23 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MenuList } from '@/components/menu-list';
+import { PostRow } from '@/components/post-row';
+import { PostTabs } from '@/components/post-tabs';
 import { Brand, Radius, Shadow, Spacing, Type } from '@/constants/theme';
+import { useMyPosts, type PostTab } from '@/hooks/use-my-posts';
 import { signOut } from '@/services/auth-service';
-import { getMyProfile, initials, memberSince, type Profile } from '@/services/profile-service';
+import { countMyComments, getMyProfile, initials, memberSince, type Profile } from '@/services/profile-service';
 
-type PostTab = 'mine' | 'saved';
+/** Posts shown in the tab itself; the others are behind "See all". */
+const LATEST = 3;
 
 export default function ProfileTab() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string>();
   const [tab, setTab] = useState<PostTab>('mine');
+  const [commentCount, setCommentCount] = useState<number | null>(null);
+  const lists = useMyPosts();
+  const posts = lists[tab];
 
   // Reload every time the tab is shown, e.g. after saving "Edit profile".
   useFocusEffect(
@@ -25,6 +32,7 @@ export default function ProfileTab() {
           setError(undefined);
         })
         .catch(() => setError("We couldn't load your profile. Check your connection."));
+      countMyComments().then(setCommentCount).catch(() => {}); // keeps the last number
     }, []),
   );
 
@@ -39,11 +47,10 @@ export default function ProfileTab() {
     ]);
   }
 
-  // TODO(posts teammate): replace with the real counts from Firestore.
   const stats = [
-    { label: 'Posts', value: 0 },
-    { label: 'Comments', value: 0 },
-    { label: 'Supports', value: 0 },
+    { label: 'Posts', value: lists.mine?.length },
+    { label: 'Comments', value: commentCount },
+    { label: 'Saved', value: lists.saved?.length },
   ];
 
   return (
@@ -84,35 +91,39 @@ export default function ProfileTab() {
         <View style={styles.stats} accessibilityLabel="Community activity summary">
           {stats.map((stat, index) => (
             <View key={stat.label} style={[styles.stat, index > 0 && styles.statDivider]}>
-              <Text style={styles.statValue}>{stat.value}</Text>
+              <Text style={styles.statValue}>{stat.value ?? '–'}</Text>
               <Text style={styles.muted}>{stat.label}</Text>
             </View>
           ))}
         </View>
 
         <View style={styles.postsSection}>
-          <View style={styles.segment} accessibilityRole="tablist">
-            {(['mine', 'saved'] as const).map((value) => (
-              <Pressable
-                key={value}
-                onPress={() => setTab(value)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: tab === value }}
-                style={[styles.segmentButton, tab === value && styles.segmentActive]}>
-                <Text style={[styles.segmentText, tab === value && styles.segmentTextActive]}>
-                  {value === 'mine' ? 'My posts' : 'Saved'}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {/* TODO(posts teammate): list the user's posts / saved posts here. */}
-          <View style={styles.empty}>
-            <Ionicons name={tab === 'mine' ? 'create-outline' : 'bookmark-outline'} size={22} color={Brand.textMuted} />
-            <Text style={styles.emptyText}>
-              {tab === 'mine' ? "You haven't posted anything yet." : 'Posts you save will appear here.'}
-            </Text>
-          </View>
+          <PostTabs tab={tab} onChange={setTab} />
+          {posts?.slice(0, LATEST).map((post) => (
+            <PostRow
+              key={post.id}
+              post={post}
+              onOpen={({ id }) => router.push({ pathname: '/post/[id]', params: { id } })}
+            />
+          ))}
+          {!!posts?.length && (
+            <Pressable
+              onPress={() => router.push({ pathname: '/my-posts', params: { tab } })}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.seeAll, pressed && styles.editPressed]}>
+              <Text style={styles.editText}>See all ({posts.length})</Text>
+            </Pressable>
+          )}
+          {posts?.length === 0 && (
+            <View style={styles.empty}>
+              <Ionicons name={tab === 'mine' ? 'create-outline' : 'bookmark-outline'} size={22} color={Brand.textMuted} />
+              <Text style={styles.emptyText}>
+                {tab === 'mine' ? "You haven't posted anything yet." : 'Posts you save will appear here.'}
+              </Text>
+            </View>
+          )}
+          {!posts && !lists.error && <ActivityIndicator color={Brand.primary} />}
+          {!!lists.error && <Text style={styles.error}>{lists.error}</Text>}
         </View>
 
         <MenuList
@@ -181,17 +192,7 @@ const styles = StyleSheet.create({
   statDivider: { borderLeftWidth: 1, borderLeftColor: Brand.border },
   statValue: { ...Type.titleLg, color: Brand.text },
   postsSection: { gap: 12 },
-  segment: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    padding: Spacing.one,
-    borderRadius: Radius.button,
-    backgroundColor: Brand.surfaceSubtle,
-  },
-  segmentButton: { flex: 1, alignItems: 'center', paddingVertical: Spacing.two, borderRadius: Radius.sm },
-  segmentActive: { backgroundColor: Brand.white, ...Shadow.soft },
-  segmentText: { ...Type.labelMd, color: Brand.textMuted },
-  segmentTextActive: { color: Brand.primary },
+  seeAll: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.button },
   empty: {
     flexDirection: 'row',
     alignItems: 'center',

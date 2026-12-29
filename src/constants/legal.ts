@@ -143,7 +143,7 @@ export const PRIVACY: LegalDocument = {
       bullets: [
         'Other members can see what you choose to post. They cannot see your email address or phone number.',
         'SafeVoice administrators can see account details when they need to, for moderation or security. Every administrator action is recorded.',
-        'Our service providers process data only to run SafeVoice: Google Firebase (sign-in and database) and Brevo (sending verification emails).',
+        'Our service providers process data only to run SafeVoice: Google Firebase (sign-in and database), Cloudinary (photos and videos) and Brevo (sending verification emails).',
         'Authorities, only when the law requires it.',
       ],
     },
@@ -151,6 +151,7 @@ export const PRIVACY: LegalDocument = {
       heading: '6. Where your data is stored',
       paragraphs: [
         'Your data is stored with Google Firebase in data centres in Europe. It is sent between your phone and our servers through encrypted connections.',
+        'Photos and videos are stored by Cloudinary, in data centres that can be outside Europe. Hidden data such as the place where a photo was taken is removed before it is stored.',
       ],
     },
     {

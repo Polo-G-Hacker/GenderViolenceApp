@@ -11,7 +11,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import type { IconName } from '@/components/ui/text-field';
@@ -20,7 +20,8 @@ import { Brand, Radius, Spacing, Type } from '@/constants/theme';
 function DialogFrame({ visible, onCancel, children }: { visible: boolean; onCancel: () => void; children: ReactNode }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* "padding" on Android too: edge-to-edge apps are not resized for the keyboard (Expo guide). */}
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding">
         <Pressable style={StyleSheet.absoluteFill} onPress={onCancel} accessibilityLabel="Close" />
         <View style={styles.card} accessibilityViewIsModal>
           {children}
@@ -37,6 +38,8 @@ type ConfirmDialogProps = {
   /** Round red icon at the top, e.g. "trash-outline". */
   icon?: IconName;
   confirmLabel: string;
+  /** "Cancel" by default. */
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   /** Spinner on the confirm button while the request runs. */
@@ -53,6 +56,7 @@ export function ConfirmDialog({
   message,
   icon,
   confirmLabel,
+  cancelLabel = 'Cancel',
   onConfirm,
   onCancel,
   loading,
@@ -61,19 +65,22 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <DialogFrame visible={visible} onCancel={loading ? () => {} : onCancel}>
-      {icon && (
-        <View style={styles.icon}>
-          <Ionicons name={icon} size={24} color={Brand.primary} />
-        </View>
-      )}
-      <Text style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
-      <Text style={styles.message}>{message}</Text>
-      {children}
+      {/* Scrolls when the keyboard leaves little room; the error and the buttons stay visible. */}
+      <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} keyboardShouldPersistTaps="handled">
+        {icon && (
+          <View style={styles.icon}>
+            <Ionicons name={icon} size={24} color={Brand.primary} />
+          </View>
+        )}
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        <Text style={styles.message}>{message}</Text>
+        {children}
+      </ScrollView>
       {!!error && <Text style={styles.error}>{error}</Text>}
       <View style={styles.buttons}>
-        <Button title="Cancel" variant="outline" onPress={onCancel} disabled={loading} style={styles.button} />
+        <Button title={cancelLabel} variant="outline" onPress={onCancel} disabled={loading} style={styles.button} />
         <Button title={confirmLabel} onPress={onConfirm} loading={loading} style={styles.button} />
       </View>
     </DialogFrame>
@@ -130,7 +137,10 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     alignSelf: 'center',
+    flexShrink: 1,
   },
+  body: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { gap: 12 },
   icon: {
     width: 52,
     height: 52,
