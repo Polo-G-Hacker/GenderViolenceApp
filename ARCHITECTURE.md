@@ -157,7 +157,7 @@ When someone signs in or out, the gate changes and Expo Router moves them to the
 | **`(user)/`** | | **User area** | |
 | `(user)/_layout.tsx` | — | Stack; `anchor: '(tabs)'` keeps the tabs underneath other user pages | done |
 | `(user)/(tabs)/_layout.tsx` | — | **User tab bar**: Home · Chat · Profile | done |
-| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, chat with / report / block others), search and notifications bell | done |
+| `(user)/(tabs)/index.tsx` | `/` | Home tab: community feed, opened on **Near me** (my neighbourhood) when my area is known, with area picker, category chips, sensitive posts hidden until tapped, and post menus (edit / delete mine, chat with / report / block others), search and notifications bell | done |
 | `(user)/(tabs)/chat.tsx` | `/chat` | Chat tab: my private conversations, with the number of unread messages, and search | done (no attachments yet) |
 | `(user)/(tabs)/profile.tsx` | `/profile` | Profile tab: initials, name, member since, area, counts, My posts / Saved, settings, Log out | done |
 | `(user)/my-posts.tsx` | `/my-posts` | All my posts and the posts I saved (`?tab=saved`), opened with "See all" in Profile | done |
@@ -324,7 +324,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 
 | File | What it does |
 |---|---|
-| `rate-limit.js` | `createRateLimit({ name, max, windowMinutes })`: refuses with **429** after `max` requests from one IP address in the period. `createAuthLimits()` = the real limits on `/auth` (sign-up 5 per hour, sign-in 10 per 15 minutes, codes 20 per 15 minutes) |
+| `rate-limit.js` | `createRateLimit({ name, max, windowMinutes })`: refuses with **429** after `max` requests in the period, counted per IP address, or per person with `by`. `createAuthLimits()` = the real limits on `/auth` (sign-up 5 per hour, sign-in 10 per 15 minutes, codes 20 per 15 minutes). `createPostingLimits()` = what one member can send: 10 posts per hour, 30 comments per 10 minutes, 60 messages per 5 minutes, 20 reports per hour |
 | `require-auth.js` | `requireAuth`: reads `Authorization: Bearer <token>`, checks it with Firebase (also refuses revoked sessions), then sets `req.user = { uid, role }`. No valid token → **401**. `requireAdmin`: after `requireAuth`, refuses non-admins with **403**. **Put `requireAuth` on every route that belongs to a signed-in person** |
 
 ### 6.4 `src/services/` — the rules
@@ -372,6 +372,7 @@ Routes only translate HTTP ↔ a service call. **No rules inside.**
 | `test/conversations.test.js` | Private chat: who can read and write, unread, blocks, choices, reports |
 | `test/notifications.test.js` | The bell: comments, nearby posts, choices, read and unread |
 | `test/reports.test.js` | Reporting a post: reasons, one per person, privacy of the reporter |
+| `test/posting-limits.test.js` | Limits on posts, comments, messages and reports, per member |
 | `test/sign-in-safety.test.js` | Lock after wrong passwords, limits on the sign-in routes |
 | `test/admin-security.test.js` | Admin two-factor sign-in, devices and alerts, sign out other devices, admin settings, my recent actions |
 | `test/otp-email.test.js` | Email content: no code in the subject, names escaped |

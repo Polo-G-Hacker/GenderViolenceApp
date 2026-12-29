@@ -1,7 +1,7 @@
 /** Home tab: the community feed (Stitch "Home"), with an area picker, category chips and post menus. */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,7 +19,7 @@ import { useFeed } from '@/hooks/use-feed';
 import { useTopPosts } from '@/hooks/use-top-posts';
 import { useUnreadCount } from '@/hooks/use-unread-count';
 import type { FeedFilters, Post } from '@/services/posts-service';
-import { getMyProfile } from '@/services/profile-service';
+import { getMyProfile, profileChangedAt } from '@/services/profile-service';
 
 const EVERYWHERE = 'everywhere';
 
@@ -32,24 +32,37 @@ export default function HomeTab() {
   /** The city chosen in the picker; undefined means "my city". */
   const [picked, setPicked] = useState<string>();
   const [choosingArea, setChoosingArea] = useState(false);
-  const [chosen, setChosen] = useState<Chosen>('all');
+  const [chosen, setChosen] = useState<Chosen>('near'); // the posts of my own area come first (SRS FR-10)
   const [menuPost, setMenuPost] = useState<Post | null>(null);
 
-  useEffect(() => {
-    getMyProfile()
-      .then(({ city, neighbourhood }) => setHome({ city, neighbourhood }))
-      .catch(() => setHome(null));
-  }, []);
+  // Loads my area, and loads it again after I changed it in Profile.
+  const areaLoadedAt = useRef(-1);
+  useFocusEffect(
+    useCallback(() => {
+      if (areaLoadedAt.current >= profileChangedAt()) return;
+      areaLoadedAt.current = Date.now();
+      getMyProfile()
+        .then(({ city, neighbourhood }) => setHome(city && neighbourhood ? { city, neighbourhood } : null))
+        .catch(() => setHome((before) => before ?? null));
+    }, []),
+  );
 
   const city = picked ?? home?.city ?? EVERYWHERE;
   const feed = useFeed(home === undefined ? null : filtersFor(chosen, city, home));
 
-  const top = useTopPosts(home === undefined || chosen !== 'all' ? null : city === EVERYWHERE ? '' : city);
+  const near = chosen === 'near' && home;
+  const topCity = near ? home.city : city;
+  const showTop = home !== undefined && (chosen === 'all' || chosen === 'near');
+  const top = useTopPosts(showTop ? (topCity === EVERYWHERE ? '' : topCity) : null);
   const bell = useUnreadCount();
 
-  const near = chosen === 'near' && home;
   const areaLabel = near ? `${home.neighbourhood}, ${home.city}` : cityLabel(city);
   const cities = home?.city && !CITIES.includes(home.city) ? [home.city, ...CITIES] : CITIES;
+
+  function showNearMe() {
+    setPicked(undefined); // back to my own city, for the categories too
+    setChosen('near');
+  }
 
   function pickArea(next: string) {
     setPicked(next);
@@ -113,8 +126,8 @@ export default function HomeTab() {
           </Pressable>
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All" selected={chosen === 'all'} onPress={() => setChosen('all')} />
-          {!!home && <Chip label="Near me" selected={chosen === 'near'} onPress={() => setChosen('near')} />}
+          <Chip label="All" selected={chosen === 'all' || (chosen === 'near' && home === null)} onPress={() => setChosen('all')} />
+          {!!home && <Chip label="Near me" selected={chosen === 'near'} onPress={showNearMe} />}
           {POST_CATEGORIES.map(({ value, filter }) => (
             <Chip key={value} label={filter} selected={chosen === value} onPress={() => setChosen(value)} />
           ))}
@@ -135,7 +148,7 @@ export default function HomeTab() {
           <View style={styles.listHeader}>
             {top.posts.length > 0 && (
               <TopPosts
-                title={city === home?.city ? 'Top posts near you' : `Top posts in ${city === EVERYWHERE ? 'Cameroon' : city}`}
+                title={topCity === home?.city ? 'Top posts near you' : `Top posts in ${topCity === EVERYWHERE ? 'Cameroon' : topCity}`}
                 posts={top.posts}
                 onOpen={openPost}
               />
@@ -157,8 +170,12 @@ export default function HomeTab() {
               <Ionicons name="newspaper-outline" size={32} color={Brand.primary} />
               <Text style={styles.emptyTitle}>No posts here yet</Text>
               <Text style={styles.emptyText}>Try another area or category, or share what you know with the + button.</Text>
-              {(near || city !== EVERYWHERE) && (
-                <Button title="Show all of Cameroon" variant="outline" onPress={() => pickArea(EVERYWHERE)} />
+              {near ? (
+                <Button title={`Show all of ${home.city}`} variant="outline" onPress={() => pickArea(home.city)} />
+              ) : (
+                city !== EVERYWHERE && (
+                  <Button title="Show all of Cameroon" variant="outline" onPress={() => pickArea(EVERYWHERE)} />
+                )
               )}
             </View>
           ) : feed.error ? undefined : (

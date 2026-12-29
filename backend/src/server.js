@@ -9,7 +9,7 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { auth, db } from './firebase.js';
 import { createRequireAuth } from './middleware/require-auth.js';
-import { createAuthLimits } from './middleware/rate-limit.js';
+import { createAuthLimits, createPostingLimits } from './middleware/rate-limit.js';
 import { createAccountService } from './services/account-service.js';
 import { createSignInGuard } from './services/sign-in-guard.js';
 import { createAuditService } from './services/audit-service.js';
@@ -74,6 +74,7 @@ const app = createApp({
   savedPosts,
   media,
   authLimits: createAuthLimits(),
+  postingLimits: createPostingLimits(),
 });
 
 app.listen(config.port, '0.0.0.0', () => {
