@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -20,6 +20,7 @@ import {
   type HomeReport,
   type NameCount,
 } from '@/services/home-service';
+import { citiesOf, filterMembers } from '@/utils/filter-members';
 import { shareReport } from '@/utils/report-file';
 
 const RED = '#C62828';
@@ -91,12 +92,12 @@ function listCounts(items: NameCount[]) {
 
 /** Counts the members who joined in this month, in this area */
 function countNewUsers(members: Member[], month: Date, area: string) {
-  return members.filter((member) => {
+  const inArea = filterMembers(members, '', 'all', area === ALL_AREAS ? null : area);
+  return inArea.filter((member) => {
     const joined = new Date(member.joinedAt);
     return (
       joined.getFullYear() === month.getFullYear() &&
-      joined.getMonth() === month.getMonth() &&
-      (area === ALL_AREAS || member.city?.trim() === area)
+      joined.getMonth() === month.getMonth()
     );
   }).length;
 }
@@ -266,7 +267,8 @@ function ReportModal({ areas, onClose }: ReportModalProps) {
     setSharing(true);
     try {
       await shareReport({ month: monthLabel(month), area, lines }, format);
-    } catch {
+    } catch (error) {
+      console.log('[REPORT_FILE]', error);
       setError('Could not create the file. Please try again.');
     } finally {
       setSharing(false);
@@ -463,10 +465,8 @@ export default function AdminDashboardScreen() {
     }, [loadMembers, loadHome]),
   );
 
-  // Every city that has at least one member, without repeats
-  const areas = [
-    ...new Set((members ?? []).map((member) => member.city?.trim()).filter(Boolean)),
-  ].sort();
+  // Every city that has at least one member. "Yaounde" and "Yaoundé" count as one city.
+  const areas = citiesOf(members ?? []);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -478,7 +478,14 @@ export default function AdminDashboardScreen() {
               <Text style={styles.badgeText}>Admin</Text>
             </View>
           </View>
-          <Ionicons name="notifications-outline" size={22} color="#222222" />
+          <Pressable
+            onPress={() => router.push('/admin-notifications')}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+          >
+            <Ionicons name="notifications-outline" size={22} color="#222222" />
+          </Pressable>
         </View>
 
         <View style={styles.areaRow}>

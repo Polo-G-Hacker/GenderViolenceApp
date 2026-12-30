@@ -20,10 +20,15 @@ export async function shareReport(report: ReportFile, format: 'PDF' | 'Excel') {
     throw new Error('Sharing is not available on this device.');
   }
   if (format === 'PDF') {
-    const { uri } = await Print.printToFileAsync({ html: toHtml(report) });
-    const file = emptyFile(report, 'pdf');
-    await file.write(await new File(uri).bytes());
-    await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+    // Expo Go may not read the file that expo-print saves, so we take the PDF's content
+    // (base64) and write it to the app's own cache folder, which can be shared.
+    const { base64 } = await Print.printToFileAsync({ html: toHtml(report), base64: true });
+    if (!base64) {
+      throw new Error('The PDF is empty.');
+    }
+    const pdf = emptyFile(report, 'pdf');
+    await pdf.write(base64, { encoding: 'base64' });
+    await Sharing.shareAsync(pdf.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
     return;
   }
   const file = emptyFile(report, 'csv');
