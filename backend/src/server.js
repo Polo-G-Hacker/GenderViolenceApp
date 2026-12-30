@@ -8,10 +8,9 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { auth, db } from './firebase.js';
-import { createRequireAuth } from './middleware/require-auth.js';
 import { createAuthLimits, createPostingLimits } from './middleware/rate-limit.js';
+import { createRequireAuth } from './middleware/require-auth.js';
 import { createAccountService } from './services/account-service.js';
-import { createSignInGuard } from './services/sign-in-guard.js';
 import { createAuditService } from './services/audit-service.js';
 import { createBlockService } from './services/block-service.js';
 import { createCloudinaryService } from './services/cloudinary-service.js';
@@ -27,6 +26,8 @@ import { createPostsService } from './services/posts-service.js';
 import { createProfileService } from './services/profile-service.js';
 import { createReportsService } from './services/reports-service.js';
 import { createSavedPostsService } from './services/saved-posts-service.js';
+import { createSignInGuard } from './services/sign-in-guard.js';
+import { createUserAdminService } from './services/user-admin-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
@@ -58,6 +59,7 @@ const profiles = createProfileService({
   savedPosts,
   media,
 });
+const userAdmin = createUserAdminService({ db, auth, audit });
 const requireAuth = createRequireAuth(auth);
 
 const app = createApp({
@@ -66,6 +68,7 @@ const app = createApp({
   requireAuth,
   blocks,
   audit,
+  userAdmin,
   posts,
   comments,
   reports,

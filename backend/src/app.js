@@ -19,6 +19,7 @@ import { createPostsRouter } from './routes/posts-routes.js';
  * @param deps.requireAuth  middleware that checks the sign-in (middleware/require-auth.js)
  * @param deps.blocks       blocked users (services/block-service.js)
  * @param deps.audit        the admin audit log (services/audit-service.js)
+ * @param deps.userAdmin    the admin Users tab (services/user-admin-service.js)
  * @param deps.posts        community posts (services/posts-service.js)
  * @param deps.comments     comments under posts (services/comments-service.js)
  * @param deps.reports      reported posts (services/reports-service.js)
@@ -35,6 +36,7 @@ export function createApp({
   requireAuth,
   blocks,
   audit,
+  userAdmin,
   posts,
   comments,
   reports,
@@ -61,8 +63,7 @@ export function createApp({
   if (conversations && requireAuth) {
     app.use('/conversations', createConversationsRouter({ requireAuth, conversations, limits: postingLimits }));
   }
-  if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit }));
-
+  if (audit && requireAuth) app.use('/admin', createAdminRouter({ requireAuth, audit, userAdmin }));
   app.use((req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'This route does not exist.' } });
   });
