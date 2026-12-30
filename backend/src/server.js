@@ -8,6 +8,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { auth, db } from './firebase.js';
+import { createAuthLimits, createPostingLimits } from './middleware/rate-limit.js';
 import { createRequireAuth } from './middleware/require-auth.js';
 import { createAccountService } from './services/account-service.js';
 import { createAuditService } from './services/audit-service.js';
@@ -25,12 +26,15 @@ import { createPostsService } from './services/posts-service.js';
 import { createProfileService } from './services/profile-service.js';
 import { createReportsService } from './services/reports-service.js';
 import { createSavedPostsService } from './services/saved-posts-service.js';
+import { createSignInGuard } from './services/sign-in-guard.js';
 import { createUserAdminService } from './services/user-admin-service.js';
 
 const otp = createOtpService({ db, sendOtpEmail, ...config.otp });
 const verifyPassword = createPasswordVerifier(config.firebase.webApiKey);
 const devices = createDeviceService({ db, sendSignInAlert: sendSignInAlertEmail });
-const accounts = createAccountService({ auth, db, otp, verifyPassword, devices });
+const audit = createAuditService({ db });
+const guard = createSignInGuard({ db, audit });
+const accounts = createAccountService({ auth, db, otp, verifyPassword, devices, guard });
 
 const blocks = createBlockService({ db });
 const hasCloudinary = Object.values(config.cloudinary).every(Boolean);
@@ -55,8 +59,7 @@ const profiles = createProfileService({
   savedPosts,
   media,
 });
-const audit = createAuditService({ db });
-const userAdmin = createUserAdminService({ db, auth, audit });
+const userAdmin = createUserAdminService({ db, auth, audit });n/dev
 const requireAuth = createRequireAuth(auth);
 
 const app = createApp({
@@ -73,6 +76,8 @@ const app = createApp({
   conversations,
   savedPosts,
   media,
+  authLimits: createAuthLimits(),
+  postingLimits: createPostingLimits(),
 });
 
 app.listen(config.port, '0.0.0.0', () => {

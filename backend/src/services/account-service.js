@@ -12,8 +12,9 @@ const WRONG_DETAILS = 'The details you entered are not correct.';
  * @param deps.verifyPassword (email, password) => Promise<{ uid }>; throws HttpError if wrong.
  *        Real version: services/password-service.js. Tests pass a fake.
  * @param deps.devices remembers the phones used to sign in (services/device-service.js). Optional.
+ * @param deps.guard locks an account after repeated wrong passwords (services/sign-in-guard.js). Optional.
  */
-export function createAccountService({ auth, db, otp, verifyPassword, devices, now = () => new Date() }) {
+export function createAccountService({ auth, db, otp, verifyPassword, devices, guard, now = () => new Date() }) {
   const users = db.collection('users');
 
   async function signUp(body) {
@@ -110,7 +111,7 @@ export function createAccountService({ auth, db, otp, verifyPassword, devices, n
       accountEmail = match.docs[0].data().email;
     }
 
-    const { uid } = await verifyPassword(accountEmail, password);
+    const { uid } = await checkPassword(accountEmail, password);
 
     const user = await auth.getUser(uid);
     const profile = await users.doc(uid).get();
@@ -126,6 +127,26 @@ export function createAccountService({ auth, db, otp, verifyPassword, devices, n
       return { twoFactorRequired: true, email: user.email, challenge, resendAfterSeconds };
     }
     return finishSignIn(user, body.device);
+  }
+
+  /** verifyPassword, plus the lock after repeated wrong passwords (when a guard is given). */
+  async function checkPassword(accountEmail, password) {
+    if (!guard) return verifyPassword(accountEmail, password);
+    let account;
+    try {
+      account = await auth.getUserByEmail(accountEmail);
+    } catch {
+      throw new HttpError(401, 'INVALID_CREDENTIALS', WRONG_DETAILS); // same answer as a wrong password
+    }
+    await guard.check(account.uid);
+    try {
+      const result = await verifyPassword(accountEmail, password);
+      await guard.success(account.uid);
+      return result;
+    } catch (error) {
+      if (error instanceof HttpError && error.code === 'INVALID_CREDENTIALS') await guard.failure(account.uid, accountEmail);
+      throw error;
+    }
   }
 
   /** Admin two-factor, step 2: the code from the email + the challenge from step 1. */

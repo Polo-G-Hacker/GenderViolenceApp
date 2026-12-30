@@ -65,9 +65,16 @@ export function getMyProfile(): Promise<Profile> {
   return getJson<Profile>('/me', { auth: true });
 }
 
-export function updateMyProfile(changes: ProfileChanges): Promise<Profile> {
-  return patchJson<Profile>('/me', changes, { auth: true });
+export async function updateMyProfile(changes: ProfileChanges): Promise<Profile> {
+  const profile = await patchJson<Profile>('/me', changes, { auth: true });
+  changedAt = Date.now();
+  return profile;
 }
+
+let changedAt = 0;
+
+/** When the profile was last edited on this phone: Home loads the area again if it is older than that. */
+export const profileChangedAt = () => changedAt;
 
 /** Checks the current password; on success, every session of the account ends (sign in again). */
 export function changeMyPassword(currentPassword: string, newPassword: string): Promise<{ changed: true }> {
