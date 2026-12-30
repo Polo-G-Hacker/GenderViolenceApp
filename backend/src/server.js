@@ -59,7 +59,7 @@ const profiles = createProfileService({
   savedPosts,
   media,
 });
-const userAdmin = createUserAdminService({ db, auth, audit });n/dev
+const userAdmin = createUserAdminService({ db, auth, audit });
 const requireAuth = createRequireAuth(auth);
 
 const app = createApp({
