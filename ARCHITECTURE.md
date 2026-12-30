@@ -259,6 +259,7 @@ Screens call these functions. **Screens never call `fetch` themselves.**
 | `utils/validation.ts` | Pure functions that return an error message or `undefined`: email, Cameroon phone (`normalizeCameroonPhone`), name, passwords. **The backend repeats the same rules** in `backend/src/validation.js` |
 | `utils/time.ts` | `timeAgo` ("2h ago"), `clockTime`, `atTime` |
 | `types/firebase-auth-rn.d.ts` | Tells TypeScript that Firebase's React Native function `getReactNativePersistence` exists |
+| `types/css.d.ts` | Tells TypeScript that importing a `.css` file is allowed (`theme.ts` imports `global.css`), so `npx tsc` works even before `npx expo start` |
 
 ### 5.5 `src/constants/` — fixed values
 
